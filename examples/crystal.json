@@ -1,0 +1,1 @@
+{"budget":{"materials_max":4,"tris_max":1000},"category":"flora","flora_type":"crystal","height":2.6,"lean_deg":16,"name":"crystal","palette":{"crystal":{"color":"#8A5FD6","emissive":"#6A3FD0","emissive_strength":0.7,"roughness":0.35},"crystal_dark":{"color":"#5A3FA0","roughness":0.4},"rock":{"color":"#4A4458"}},"seed":11,"spread_r":1.0,"stem_count":8,"stem_r":0.3}
