@@ -86,6 +86,18 @@
     font-size:14px; font-weight:700; padding:13px 6px; cursor:pointer; border-bottom:2px solid transparent; min-height:48px; }
   .tab-btn.active{ color:var(--panel-ink); border-bottom-color:var(--accent); }
   .tab-page{ padding:14px 14px 4px; }
+  .recipe-grid{ display:flex; flex-direction:column; gap:7px; margin:0 0 8px; }
+  .recipe-card{ appearance:none; border:1px solid var(--panel-line); background:var(--panel2); color:var(--panel-ink);
+    border-radius:12px; padding:10px 12px; font:inherit; text-align:left; cursor:pointer;
+    display:grid; grid-template-columns:24px 1fr; gap:2px 10px; align-items:start; }
+  .recipe-card svg{ width:22px; height:22px; grid-row:span 2; color:var(--accent); margin-top:2px; }
+  .recipe-card:hover{ border-color:#3d4c5c; }
+  .recipe-card.active{ border-color:var(--accent); background:#17352c; }
+  .rc-title{ font-size:14px; font-weight:900; }
+  .rc-desc{ font-size:12px; line-height:1.55; color:var(--panel-muted); }
+  .pbtn.surprise{ width:100%; justify-content:center; border-color:var(--accent); color:#c9f5e6;
+    background:linear-gradient(135deg,#17352c,#1f262f); }
+  .pbtn.surprise svg{ color:var(--accent); }
   .ctl{ margin:0 0 13px; }
   .ctl label{ display:flex; justify-content:space-between; align-items:baseline; font-size:13px; font-weight:500; color:#cfdae3; margin-bottom:5px; }
   .ctl label .val{ font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; color:var(--accent); font-weight:600; }
@@ -280,12 +292,14 @@
 
     <aside class="panel" id="inspectorPanel" aria-label="參數面板">
       <div class="tabs">
-        <button class="tab-btn active" id="tabMapBtn" type="button">地圖</button>
+        <button class="tab-btn active" id="tabWorldBtn" type="button">世界</button>
+        <button class="tab-btn" id="tabMapBtn" type="button">地圖</button>
         <button class="tab-btn" id="tabBrushBtn" type="button">筆刷</button>
         <button class="tab-btn" id="tabObjBtn" type="button">物件</button>
         <button class="tab-btn" id="tabListBtn" type="button">清單</button>
       </div>
-      <div class="tab-page" id="tabMap"></div>
+      <div class="tab-page" id="tabWorld"></div>
+      <div class="tab-page" id="tabMap" hidden></div>
       <div class="tab-page" id="tabBrush" hidden></div>
       <div class="tab-page" id="tabObj" hidden></div>
       <div class="tab-page" id="tabList" hidden></div>
@@ -801,6 +815,13 @@ var SCHEMAS={
     T('spoiler','尾翼',false),
     C('paintColor','車漆顏色','#c94f4f'),C('glassColor','車窗顏色','#2c3e4a'),C('tireColor','輪胎顏色','#26282b'),
     N('seed','隨機種子',21)]},
+  wall:{label:'城牆',cat:'建築',params:[
+    R('length','長度',2,20,0.1,8),R('height','高度',2,8,0.1,4.2),R('thickness','厚度',0.6,3,0.1,1.6),
+    T('crenels','城垛',true),C('color','石材顏色','#b9ae98'),N('seed','隨機種子',1)]},
+  gate:{label:'城門',cat:'建築',params:[
+    R('width','門洞寬',3,10,0.1,7),R('height','高度',4,10,0.1,6.5),T('roof','塔頂',true),T('banner','旗幟',true),
+    C('color','石材顏色','#b9ae98'),C('roofColor','塔頂顏色','#5d4a3a'),C('bannerColor','旗幟顏色','#b3543f'),
+    N('seed','隨機種子',1)]},
   imported:{label:'外部 GLB',cat:'道具',params:[
     C('placeholderColor','佔位顏色（重整後）','#9db3a8')]}
 };
@@ -810,6 +831,10 @@ function defaultParams(type){var p={};SCHEMAS[type].params.forEach(function(d){p
 var ICONS={
   house:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',
   tower:'<path d="M9 21V9l3-5 3 5v12M9 21h6M12 12v3"/>',
+  wall:'<path d="M3 20V9h3v2h3V9h3v2h3V9h3v2h3v9zM3 15h18"/>',
+  gate:'<path d="M4 21V8h3V5h2v3h6V5h2v3h3v13zM9 21v-5a3 3 0 0 1 6 0v5"/>',
+  castle:'<path d="M3 21V10h2V7h2v3h2V5h2v2h2V5h2v5h2V7h2v3h2v11zM10 21v-4a2 2 0 0 1 4 0v4"/>',
+  sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   warehouse:'<path d="M3 21V10l9-5 9 5v11M7 21v-7h10v7M7 17h10"/>',
   tree:'<circle cx="12" cy="8" r="5"/><path d="M12 13v8M8 21h8"/>',
   pine:'<path d="M12 3l5 7h-3l4 6H6l4-6H7zM12 16v5"/>',
@@ -1136,6 +1161,38 @@ var GENERATORS={
     }
     return{group:g,footprint:L*0.58};
   },
+  wall:function(p){
+    var g=new THREE.Group(),L=p.length,H=p.height,T=p.thickness,dark=shade(p.color,-0.09);
+    g.add(B(L,H+1.5,T,p.color,0,(H-1.5)/2,0,{flat:true})); // sinks 1.5 m so slopes never show a gap
+    g.add(B(L+0.02,0.14,T+0.06,dark,0,H*0.34,0,{flat:true}));
+    g.add(B(L+0.02,0.14,T+0.06,dark,0,H*0.68,0,{flat:true}));
+    g.add(B(L,0.3,T+0.3,dark,0,H+0.1,0,{flat:true}));
+    if(p.crenels){
+      var n=Math.max(2,Math.floor(L/1.35));
+      for(var i=0;i<n;i++){var x=lerp(-L/2+0.4,L/2-0.4,i/(n-1));
+        [-1,1].forEach(function(s){g.add(B(0.6,0.72,0.34,p.color,x,H+0.6,s*(T/2+0.05),{flat:true}));});}
+    }
+    return{group:g,footprint:Math.max(T,L*0.5)};
+  },
+  gate:function(p){
+    var g=new THREE.Group(),W=p.width,H=p.height,tw=2.6,D=3.4,dark=shade(p.color,-0.1);
+    [-1,1].forEach(function(s){
+      var x=s*(W/2+tw/2);
+      g.add(B(tw,H+1.5+1.2,D,p.color,x,(H+1.2-1.5)/2,0,{flat:true}));
+      g.add(B(tw+0.4,0.36,D+0.4,dark,x,H+1.2,0,{flat:true}));
+      if(p.roof){var r=CO(tw*0.95,2.4,4,p.roofColor,x,H+1.38+1.2,0,{flat:true});r.rotation.y=Math.PI/4;g.add(r);}
+      else [-1,1].forEach(function(a){[-1,1].forEach(function(b){
+        g.add(B(0.6,0.8,0.6,p.color,x+a*(tw/2-0.3),H+1.75,b*(D/2-0.3),{flat:true}));});});
+      if(p.banner)[-1,1].forEach(function(f){g.add(B(0.9,2,0.06,p.bannerColor,x,H*0.62,f*(D/2+0.04)));});
+    });
+    g.add(B(W+0.2,H*0.3,D,p.color,0,H*0.85,0,{flat:true}));
+    g.add(B(W+0.2,0.3,D+0.3,dark,0,H+0.15,0,{flat:true}));
+    [-1,1].forEach(function(f){g.add(B(W-0.3,0.45,0.18,'#3a2e24',0,H*0.7-0.2,f*(D/2-0.12)));});
+    var n=Math.max(2,Math.floor(W/1.3));
+    for(var i=0;i<n;i++){var x=lerp(-W/2+0.35,W/2-0.35,i/(n-1));
+      [-1,1].forEach(function(f){g.add(B(0.55,0.7,0.4,p.color,x,H+0.6,f*(D/2-0.2),{flat:true}));});}
+    return{group:g,footprint:W/2+tw};
+  },
   imported:function(p){
     var g=new THREE.Group();
     g.add(B(1.6,1.6,1.6,p.placeholderColor||'#9db3a8',0,0.8,0,{flat:true,opacity:0.85}));
@@ -1232,7 +1289,8 @@ var TERRAIN_TYPES={
   volcano:{label:'火山',desc:'一座帶火山口的錐形火山',amplitude:5.4,water:0.2,hScale:1.45},
   basin:{label:'盆地',desc:'四周高、中央低的盆地與湖泊',amplitude:3.8,water:0.55,hScale:1.1},
   plateau:{label:'高原階地',desc:'一層層的階梯狀高原',amplitude:4.4,water:0.05,hScale:1.1},
-  dunes:{label:'沙丘',desc:'風向一致的波浪沙丘',amplitude:2.7,water:-0.7,hScale:0.85}
+  dunes:{label:'沙丘',desc:'風向一致的波浪沙丘',amplitude:2.7,water:-0.7,hScale:0.85},
+  alpine:{label:'山林',desc:'大尺度稜線與山谷，適合高起伏的山林',amplitude:12,water:0.6,hScale:1.3}
 };
 var mapParams={size:96,amplitude:3.2,hills:6,seed:20261216,waterLevel:0.4,palette:'meadow',terrainType:'hills',
   scatter:{tree:55,rock:30,crystal:12,flower:60},scatterSeed:777,timeOfDay:0.38,grid:false,shadows:true,
@@ -1259,7 +1317,7 @@ function loadSculpt(arr){
   if(!Array.isArray(arr))return;
   arr.forEach(function(pair){
     if(Array.isArray(pair)&&pair[0]>=0&&pair[0]<sculptData.length&&isFinite(pair[1]))
-      sculptData[pair[0]]=clamp(pair[1],-9,11);
+      sculptData[pair[0]]=clamp(pair[1],-30,30);
   });
 }
 function hasSculpt(){for(var i=0;i<sculptData.length;i++)if(Math.abs(sculptData[i])>0.015)return true;return false;}
@@ -1370,11 +1428,21 @@ function baseHeightAt(x,z){
     var wave=Math.sin((x*0.62+z*0.24)*(6.2/size)*3.4+broad*3.2+terrainCache.phase);
     h=base+amp*(Math.pow(0.5+0.5*wave,1.6)*1.05-0.32+n*0.14);
     h-=smoothstep(0.9,1.06,d)*(amp+2);
+  }else if(type==='alpine'){
+    var F=(0.75+mp.hills*0.06)/size;
+    var wx=x+valueNoise(x*F*1.6+3,z*F*1.6+3,mp.seed+41)*size*0.14;
+    var wz=z+valueNoise(x*F*1.6+17,z*F*1.6+17,mp.seed+43)*size*0.14;
+    var ra=1-Math.abs(valueNoise(wx*F*2.3,wz*F*2.3,mp.seed+31));
+    var rb=1-Math.abs(valueNoise(wx*F*5.1+9,wz*F*5.1+9,mp.seed+37));
+    var mass=valueNoise(wx*F*1.2+5,wz*F*1.2+5,mp.seed+3)*0.5+0.5;
+    var fine=valueNoise(x*F*16,z*F*16,mp.seed+9)*0.05+valueNoise(x*F*34,z*F*34,mp.seed+11)*0.02;
+    h=base-amp*0.4+amp*(Math.pow(ra,2.3)*0.8+Math.pow(rb,2)*0.25*ra+mass*0.55+fine);
+    h-=smoothstep(0.86,1.04,d)*(amp*0.85+3);
   }else{ // hills (original formula)
     h=base+amp*n*(1-smoothstep(0.7,1,d)*0.55);
     h-=smoothstep(0.82,1.04,d)*(amp+3);
   }
-  h=lerp(plazaH,h,smoothstep(8,20,r)); // flat village plaza at the centre
+  if(mp.plaza!==false)h=lerp(plazaH,h,smoothstep(8,20,r)); // flat village plaza at the centre
   return h;
 }
 function heightAt(x,z){return baseHeightAt(x,z)+sculptAt(x,z);}
@@ -1463,6 +1531,7 @@ function refreshTerrainSurface(){
   pos.needsUpdate=true;colAttr.needsUpdate=true;
   terrainMesh.geometry.computeVertexNormals();
   terrainMesh.geometry.computeBoundingSphere();
+  buildRoads();
 }
 function buildTerrain(){
   var mp=mapParams,pal=PALETTES[mp.palette];
@@ -1470,7 +1539,7 @@ function buildTerrain(){
   scene.fog=new THREE.Fog(new THREE.Color(pal.fog),mp.size*1.05,mp.size*2.9);
   applyFog();
   if(terrainMesh){scene.remove(terrainMesh);terrainMesh.geometry.dispose();terrainMesh.material.dispose();}
-  var seg=110;
+  var seg=clamp(Math.round(mp.size/0.85),110,220);
   var geo=new THREE.PlaneGeometry(mp.size,mp.size,seg,seg);
   geo.rotateX(-Math.PI/2);
   geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3));
@@ -1524,6 +1593,16 @@ function buildScatter(){
     });
     if(im.instanceColor)im.instanceColor.needsUpdate=true;
     scatterGroup.add(im);scatterCount+=list.length;
+  }
+  if(mp.biome){
+    var placed=biomeScatter(rng,pal,instanced);
+    var crystalsB=spots(Math.round(mp.scatter.crystal*0.7),{clearCenter:0,clearObjects:2.4,maxSlope:1.2});
+    crystalScatterMat=new THREE.MeshStandardMaterial({color:new THREE.Color(pal.crystal),flatShading:true,roughness:0.22,
+      emissive:new THREE.Color(pal.crystal),emissiveIntensity:0.55,transparent:true,opacity:0.94});
+    instanced(new THREE.OctahedronGeometry(0.42,0),crystalScatterMat,crystalsB,function(sp,d){
+      d.position.set(sp.x,sp.h+0.75*sp.s,sp.z);d.scale.set(sp.s,sp.s*2.1,sp.s);d.rotation.set((sp.r-0.5)*0.5,sp.rot,(sp.r-0.5)*0.5);});
+    scatterCount=placed+crystalsB.length;
+    updateStats();return;
   }
   // trees (trunk + canopy)
   var trees=spots(Math.round(mp.scatter.tree*2),{clearCenter:11,clearObjects:3.2});
@@ -1638,7 +1717,7 @@ function rebuildObject(rec){
   disposeGroup(rec.group);
   while(rec.group.children.length)rec.group.remove(rec.group.children[0]);
   var built=GENERATORS[rec.type](rec.params);
-  rec.group.add(built.group);
+  rec.group.add(built.anim||rec.type==='imported'?built.group:bakeStatic(built.group));
   rec.footprint=built.footprint;rec.anim=built.anim||null;
   rec.group.traverse(function(o){o.userData.oid=rec.id;});
   placeGroup(rec);
@@ -1759,6 +1838,7 @@ function buildControl(def,get,set,onCommit){
   return wrap;
 }
 function switchTab(which){
+  $('tabWorld').hidden=which!=='world';$('tabWorldBtn').classList.toggle('active',which==='world');
   $('tabMap').hidden=which!=='map';$('tabBrush').hidden=which!=='brush';
   $('tabObj').hidden=which!=='obj';$('tabList').hidden=which!=='list';
   $('tabMapBtn').classList.toggle('active',which==='map');
@@ -1768,6 +1848,7 @@ function switchTab(which){
   if(which==='list')renderListTab();
 }
 $('tabMapBtn').addEventListener('click',function(){switchTab('map');});
+$('tabWorldBtn').addEventListener('click',function(){switchTab('world');});
 $('tabBrushBtn').addEventListener('click',function(){setMode('brush');renderBrushTab();});
 $('tabObjBtn').addEventListener('click',function(){switchTab('obj');});
 $('tabListBtn').addEventListener('click',function(){switchTab('list');});
@@ -1884,10 +1965,10 @@ function renderMapTab(){
     {def:S('palette','地圖色票 / Biome',palOpts,mapParams.palette),
      get:function(){return mapParams.palette;},
      set:function(v){mapParams.palette=v;scheduleTerrain();}},
-    {def:R('size','地圖大小（公尺）',64,160,8,mapParams.size),
+    {def:R('size','地圖大小（公尺）',64,224,8,mapParams.size),
      get:function(){return mapParams.size;},
      set:function(v){mapParams.size=v;scheduleTerrain();}},
-    {def:R('amplitude','地形高度起伏',0,7,0.1,mapParams.amplitude),
+    {def:R('amplitude','地形高度起伏',0,20,0.1,mapParams.amplitude),
      get:function(){return mapParams.amplitude;},
      set:function(v){mapParams.amplitude=v;scheduleTerrain();}},
     {def:R('hills','丘陵密度',2,12,1,mapParams.hills),
@@ -1909,6 +1990,16 @@ function renderMapTab(){
       function(v){mapParams.scatter[pair[0]]=v;scheduleScatter();},
       recordHistory));
   });
+  el.appendChild(buildControl(T('biome','生態分布（海拔／坡度／林線）',!!mapParams.biome),
+    function(){return !!mapParams.biome;},
+    function(v){mapParams.biome=v?{cover:0.6,treeline:0.78,patch:1,clear:[],shrooms:false}:null;scheduleScatter();renderMapTab();},
+    recordHistory));
+  if(mapParams.biome){
+    el.appendChild(buildControl(R('cover','森林覆蓋',0,1,0.05,mapParams.biome.cover),
+      function(){return mapParams.biome.cover;},function(v){mapParams.biome.cover=v;scheduleScatter();},recordHistory));
+    el.appendChild(buildControl(R('treeline','林線（海拔比例）',0.35,1,0.01,mapParams.biome.treeline),
+      function(){return mapParams.biome.treeline;},function(v){mapParams.biome.treeline=v;scheduleScatter();},recordHistory));
+  }
   var h2=document.createElement('h3');h2.textContent='環境';el.appendChild(h2);
   var sunDef=R('timeOfDay','日照時刻',0.04,0.96,0.01,mapParams.timeOfDay);
   sunDef.fmt=function(v){var mins=Math.round(360+v*720);return String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');};
@@ -2352,7 +2443,7 @@ function paintRoad(center){
     var w=0.5+0.5*Math.cos(Math.PI*dist/radius);w=w*w*(3-2*w);
     var idx=j*n+i,cur=baseHeightAt(wx,wz)+sculptData[idx];
     var delta=(targetH-cur)*0.55*w;
-    if(Math.abs(delta)>0.002){sculptData[idx]=clamp(sculptData[idx]+delta,-9,11);changed=true;}
+    if(Math.abs(delta)>0.002){sculptData[idx]=clamp(sculptData[idx]+delta,-30,30);changed=true;}
   }
   if(changed)terrainSurfaceDirty=true;
   return changed;
@@ -2385,7 +2476,7 @@ function paintTerrain(center,dt){
       delta=(avg-src[idx])*Math.min(1,(brush.strength/100)*5*dt)*w;
     }
     if(delta){
-      sculptData[idx]=clamp(sculptData[idx]+delta,-9,11);
+      sculptData[idx]=clamp(sculptData[idx]+delta,-30,30);
       changed=true;
     }
   }
@@ -2474,7 +2565,7 @@ function pickTerrain(e){
 var downPos=null,dragging=null,dragMoved=false,dragStart=null,dragOffsets=[];
 var painting=false,paintPoint=null,lastStamp=null,strokeChanged=false;
 var boxStart=null,walkLook=null;
-var FOOTPRINT_EST={house:3.7,tower:2.6,warehouse:5,tree:2.1,pine:1.7,flower:0.75,grass:0.9,mushroom:0.9,crystal:1,rock:1.25,human:0.5,robot:0.5,lamp:0.45,crate:0.8,barrel:0.45,fence:2.4,car:2.6,imported:1.2};
+var FOOTPRINT_EST={house:3.7,tower:2.6,warehouse:5,tree:2.1,pine:1.7,flower:0.75,grass:0.9,mushroom:0.9,crystal:1,rock:1.25,human:0.5,robot:0.5,lamp:0.45,crate:0.8,barrel:0.45,fence:2.4,car:2.6,imported:1.2,wall:4,gate:5};
 function stampBrush(kind,pt){
   if(kind==='scatter')return paintScatter(pt);
   if(kind==='erase')return paintErase(pt);
@@ -2707,7 +2798,10 @@ function serialize(){
       sculpt:serializeSculpt(),paint:serializePaint(),scatter:mapParams.scatter,
       scatterSeed:mapParams.scatterSeed,timeOfDay:mapParams.timeOfDay,
       weather:mapParams.weather||'clear',fog:mapParams.fog!=null?mapParams.fog:0.35,
-      snap:mapParams.snap||0,quality:mapParams.quality||'high',layers:mapParams.layers||{}},
+      snap:mapParams.snap||0,quality:mapParams.quality||'high',layers:mapParams.layers||{},
+      plaza:mapParams.plaza!==false,layerN:SCULPT_N,biome:mapParams.biome||null,
+      roads:(mapParams.roads||[]).map(function(rd){var o={kind:rd.kind,w:rd.w,
+        pts:rd.pts.map(function(p){return[+p[0].toFixed(2),+p[1].toFixed(2)];})};if(rd.loop)o.loop=true;return o;})},
     objects:Array.from(objects.values()).map(function(rec){
       var o={type:rec.type,params:rec.params,pos:[+rec.x.toFixed(2),+rec.z.toFixed(2)],
         rotDeg:Math.round(rec.rot),scale:+rec.scale.toFixed(3)};
@@ -2734,7 +2828,10 @@ function serializeV2(){
       sculpt:serializeSculpt(),paint:serializePaint(),scatter:mapParams.scatter,
       scatterSeed:mapParams.scatterSeed,timeOfDay:mapParams.timeOfDay,
       weather:mapParams.weather||'clear',fog:mapParams.fog!=null?mapParams.fog:0.35,
-      snap:mapParams.snap||0,quality:mapParams.quality||'high',layers:mapParams.layers||{}},
+      snap:mapParams.snap||0,quality:mapParams.quality||'high',layers:mapParams.layers||{},
+      plaza:mapParams.plaza!==false,layerN:SCULPT_N,biome:mapParams.biome||null,
+      roads:(mapParams.roads||[]).map(function(rd){var o={kind:rd.kind,w:rd.w,
+        pts:rd.pts.map(function(p){return[+p[0].toFixed(2),+p[1].toFixed(2)];})};if(rd.loop)o.loop=true;return o;})},
     terrain:{heightmap:heightmap,waterLevel:mapParams.waterLevel},
     objects:Array.from(objects.values()).map(function(rec){
       var o={id:rec.id,category:CAT_EN[SCHEMAS[rec.type].cat]||'prop',subtype:rec.type,
@@ -2771,6 +2868,10 @@ function restore(json){
   mapParams.layers=Object.assign({'建築':true,'花草':true,'人物':true,'載具':true,'道具':true,'散佈':true},data.map.layers||{});
   if(!PALETTES[mapParams.palette])mapParams.palette='meadow';
   if(!TERRAIN_TYPES[mapParams.terrainType])mapParams.terrainType='hills';
+  if(!Array.isArray(mapParams.roads))mapParams.roads=[];
+  mapParams.roads=mapParams.roads.filter(function(rd){return rd&&Array.isArray(rd.pts)&&rd.pts.length>1&&rd.w>0;});
+  if(mapParams.biome&&typeof mapParams.biome!=='object')mapParams.biome=null;
+  setLayerRes(data.map.layerN||65);
   if(['clear','rain','snow'].indexOf(mapParams.weather)<0)mapParams.weather='clear';
   loadSculpt(data.map.sculpt);
   loadPaint(data.map.paint);
@@ -2784,7 +2885,7 @@ function restore(json){
       {hidden:o.hidden,locked:o.locked,name:o.name});
   });
   buildScatter();applyLayers();applyWeather();applyQuality();renderMapTab();select(null);
-  if(mode==='brush')switchTab('brush');else switchTab('map');
+  if(mode==='brush')switchTab('brush');else if($('tabWorld').hidden)switchTab('map');
   updateStats();
 }
 var lastSavedSnapshot='';
@@ -2822,7 +2923,7 @@ function loadVillage(){
     grid:mapParams.grid,shadows:mapParams.shadows,weather:'clear',fog:0.35,snap:mapParams.snap||0,
     quality:mapParams.quality||'high',
     layers:{'建築':true,'花草':true,'人物':true,'載具':true,'道具':true,'散佈':true}};
-  clearSculpt();clearPaint();applyWeather();
+  setLayerRes(65);clearSculpt();clearPaint();applyWeather();
   clearObjects();nextId=1;buildTerrain();
   var main=addObject('house',{floors:2,roofType:'gable',seed:42},-11,-7,24,1);
   addObject('house',{floors:3,roofType:'hip',wallColor:'#f0e2cc',roofColor:'#3f6d8e',seed:17},10.5,-10.5,-22,1);
@@ -2860,7 +2961,7 @@ var TERRAIN_PALETTES={
   mountains:['snow','meadow','cyber'],canyon:['desert','autumn','cyber'],
   island:['meadow','desert','cyber'],volcano:['cyber','autumn','desert'],
   basin:['meadow','autumn','snow'],plateau:['desert','meadow','autumn'],
-  dunes:['desert','desert','autumn']
+  dunes:['desert','desert','autumn'],alpine:['meadow','autumn','snow']
 };
 function randomMap(){
   var tkeys=Object.keys(TERRAIN_TYPES);
@@ -2870,6 +2971,7 @@ function randomMap(){
   mapParams.palette=pals[Math.floor(Math.random()*pals.length)];
   mapParams.hills=3+Math.floor(Math.random()*8);
   applyTerrainPreset(type,true);
+  mapParams.roads=[];mapParams.biome=null;mapParams.plaza=true;
   clearSculpt();clearPaint();
   var sparse=(type==='dunes'||type==='mountains'||type==='canyon');
   mapParams.scatter={tree:sparse?Math.round(Math.random()*30):30+Math.round(Math.random()*60),
@@ -2926,6 +3028,7 @@ function generateVillage(seed){
   mapParams.scatter={tree:38,rock:16,crystal:5,flower:55};
   mapParams.scatterSeed=Math.floor(rng()*100000);
   mapParams.weather='clear';
+  mapParams.roads=[];mapParams.biome=null;mapParams.plaza=true;
   clearSculpt();clearPaint();
   clearObjects();nextId=1;
   buildTerrain();
@@ -3063,6 +3166,12 @@ function drawMinimap(){
     ctx.fillStyle='#'+col.getHexString();
     ctx.fillRect(i*cell,j*cell,cell+1,cell+1);
   }
+  (mapParams.roads||[]).forEach(function(rd){
+    ctx.strokeStyle=rd.kind==='trail'?'#c9a46a':'#d8d2c4';ctx.lineWidth=Math.max(1,rd.w/size*W);
+    ctx.lineJoin='round';ctx.beginPath();
+    rd.pts.forEach(function(p,i){var px=(p[0]/size+0.5)*W,py=(p[1]/size+0.5)*H;if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);});
+    ctx.stroke();
+  });
   objects.forEach(function(rec){
     if(!recVisible(rec))return;
     var px=(rec.x/size+0.5)*W,py=(rec.z/size+0.5)*H;
@@ -3479,12 +3588,751 @@ function animate(){
   if(t-lastStats>0.5){lastStats=t;updateStats();drawMinimap();}
 }
 
+/* ================= world recipes: one-click walled town / mountain forest / valley town =================
+   A recipe is a fixed pipeline of seeded steps (terrain -> water -> roads -> settlement -> wilds).
+   Everything it produces is still plain map data (params, sculpt, paint, roads, biome, objects),
+   so the result is editable, undoable, savable and identical for the same recipe + seed. */
+
+/* ---- geometry helpers ---- */
+function chaikin(pts,iter){
+  for(var k=0;k<iter;k++){
+    if(pts.length<3)return pts;
+    var out=[pts[0]];
+    for(var i=0;i<pts.length-1;i++){
+      var a=pts[i],b=pts[i+1];
+      out.push([a[0]*0.75+b[0]*0.25,a[1]*0.75+b[1]*0.25],[a[0]*0.25+b[0]*0.75,a[1]*0.25+b[1]*0.75]);
+    }
+    out.push(pts[pts.length-1]);pts=out;
+  }
+  return pts;
+}
+function resamplePath(pts,step){
+  if(pts.length<2)return pts.slice();
+  var out=[pts[0].slice()],carry=0;
+  for(var i=0;i<pts.length-1;i++){
+    var a=pts[i],b=pts[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(len<1e-6)continue;
+    var d=step-carry;
+    while(d<=len){var t=d/len;out.push([lerp(a[0],b[0],t),lerp(a[1],b[1],t)]);d+=step;}
+    carry=len-(d-step);
+  }
+  var last=pts[pts.length-1],pl=out[out.length-1];
+  if(Math.hypot(last[0]-pl[0],last[1]-pl[1])>step*0.3)out.push(last.slice());
+  return out;
+}
+function pathSamples(rd,step){return resamplePath(chaikin(rd.pts,rd.loop?3:2),step);}
+function distToSeg(px,pz,ax,az,bx,bz){
+  var dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz,t=l2?clamp(((px-ax)*dx+(pz-az)*dz)/l2,0,1):0;
+  return Math.hypot(px-(ax+dx*t),pz-(az+dz*t));
+}
+/* merge many (geometry, matrix) pairs into one non-indexed BufferGeometry */
+function mergeGeometries(items){
+  var total=0;
+  items.forEach(function(it){total+=it.geo.index?it.geo.index.count:it.geo.attributes.position.count;});
+  var pos=new Float32Array(total*3),nor=new Float32Array(total*3),o=0;
+  var v=new THREE.Vector3(),nm=new THREE.Matrix3();
+  items.forEach(function(it){
+    var g=it.geo,pa=g.attributes.position,na=g.attributes.normal,idx=g.index;
+    nm.getNormalMatrix(it.matrix);
+    var n=idx?idx.count:pa.count;
+    for(var i=0;i<n;i++){
+      var k=idx?idx.getX(i):i;
+      v.fromBufferAttribute(pa,k).applyMatrix4(it.matrix);
+      pos[o]=v.x;pos[o+1]=v.y;pos[o+2]=v.z;
+      if(na)v.fromBufferAttribute(na,k).applyMatrix3(nm).normalize();else v.set(0,1,0);
+      nor[o]=v.x;nor[o+1]=v.y;nor[o+2]=v.z;o+=3;
+    }
+  });
+  var out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  out.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  out.computeBoundingSphere();
+  return out;
+}
+/* collapse a generated object into one mesh per material: ~36 draw calls per house -> ~8 */
+function bakeStatic(group){
+  group.updateMatrixWorld(true);
+  var buckets=new Map(),old=[];
+  group.traverse(function(o){
+    if(!o.isMesh||o.isInstancedMesh)return;
+    var key=o.material.uuid+'|'+(o.castShadow?1:0);
+    if(!buckets.has(key))buckets.set(key,{mat:o.material,cast:o.castShadow,items:[]});
+    buckets.get(key).items.push({geo:o.geometry,matrix:o.matrixWorld.clone()});
+    old.push(o.geometry);
+  });
+  var out=new THREE.Group();
+  buckets.forEach(function(b){
+    var m=new THREE.Mesh(mergeGeometries(b.items),b.mat);
+    m.castShadow=b.cast;m.receiveShadow=true;out.add(m);
+  });
+  old.forEach(function(g){g.dispose();});
+  return out;
+}
+
+/* ---- layer resolution (sculpt + paint grids); recipes use a finer grid ---- */
+function setLayerRes(n){
+  n=clamp(Math.round(n)||65,33,161);
+  mapParams.layerN=n;
+  if(n===SCULPT_N&&sculptData.length===n*n)return;
+  SCULPT_N=n;sculptData=new Float32Array(n*n);paintData=new Uint8Array(n*n);
+}
+function cellWorld(i,j){var n=SCULPT_N,s=mapParams.size;return{x:(i/(n-1)-0.5)*s,z:(j/(n-1)-0.5)*s};}
+function forCellsNear(x,z,r,fn){
+  var n=SCULPT_N,size=mapParams.size,cell=size/(n-1);
+  var i0=Math.max(0,Math.floor((x-r)/cell+(n-1)/2)),i1=Math.min(n-1,Math.ceil((x+r)/cell+(n-1)/2));
+  var j0=Math.max(0,Math.floor((z-r)/cell+(n-1)/2)),j1=Math.min(n-1,Math.ceil((z+r)/cell+(n-1)/2));
+  for(var j=j0;j<=j1;j++)for(var i=i0;i<=i1;i++){
+    var w=cellWorld(i,j),d=Math.hypot(w.x-x,w.z-z);
+    if(d<=r)fn(j*n+i,d,w);
+  }
+}
+
+/* ---- roads: polylines draped on the terrain as real meshes (crisp at any grid size) ---- */
+var ROAD_KINDS={
+  main:{label:'幹道',color:'#7a776d',edge:'#5e5b53'},
+  street:{label:'街道',color:'#9c9180',edge:'#7d7363'},
+  trail:{label:'山徑',color:'#b39466',edge:'#94784f'}
+};
+var roadsGroup=null;
+var roadMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,metalness:0,
+  polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+var roadIndex=null;
+function buildRoadIndex(){
+  var roads=mapParams.roads||[];
+  if(!roads.length){roadIndex=null;return;}
+  var cs=8,map=new Map();
+  roads.forEach(function(rd){
+    var s=pathSamples(rd,2),hw=rd.w/2;
+    for(var i=0;i<s.length-1;i++){
+      var seg={ax:s[i][0],az:s[i][1],bx:s[i+1][0],bz:s[i+1][1],hw:hw};
+      var minx=Math.floor((Math.min(seg.ax,seg.bx)-hw)/cs),maxx=Math.floor((Math.max(seg.ax,seg.bx)+hw)/cs);
+      var minz=Math.floor((Math.min(seg.az,seg.bz)-hw)/cs),maxz=Math.floor((Math.max(seg.az,seg.bz)+hw)/cs);
+      for(var gx=minx;gx<=maxx;gx++)for(var gz=minz;gz<=maxz;gz++){
+        var key=gx+','+gz;if(!map.has(key))map.set(key,[]);map.get(key).push(seg);
+      }
+    }
+  });
+  roadIndex={cs:cs,map:map};
+}
+/* distance from (x,z) to the nearest road edge (negative = on the road); capped at `reach` */
+function roadClearance(x,z,reach){
+  if(!roadIndex)return 1e9;
+  reach=reach||12;
+  var cs=roadIndex.cs,best=1e9;
+  var gx0=Math.floor((x-reach)/cs),gx1=Math.floor((x+reach)/cs),gz0=Math.floor((z-reach)/cs),gz1=Math.floor((z+reach)/cs);
+  for(var gx=gx0;gx<=gx1;gx++)for(var gz=gz0;gz<=gz1;gz++){
+    var list=roadIndex.map.get(gx+','+gz);if(!list)continue;
+    for(var k=0;k<list.length;k++){var s=list[k];
+      var d=distToSeg(x,z,s.ax,s.az,s.bx,s.bz)-s.hw;if(d<best)best=d;}
+  }
+  return best;
+}
+function buildRoads(){
+  if(!roadsGroup){roadsGroup=new THREE.Group();roadsGroup.name='roads';scene.add(roadsGroup);}
+  disposeGroup(roadsGroup);
+  while(roadsGroup.children.length)roadsGroup.remove(roadsGroup.children[0]);
+  buildRoadIndex();
+  var roads=mapParams.roads||[];if(!roads.length)return;
+  var wl=mapParams.waterLevel,col=new THREE.Color(),wood=new THREE.Color('#8a5f3c'),C=4;
+  var rails=[];
+  roads.forEach(function(rd){
+    var kind=ROAD_KINDS[rd.kind]||ROAD_KINDS.street,hw=rd.w/2;
+    var s=pathSamples(rd,1);if(s.length<2)return;
+    var base=new THREE.Color(kind.color),edge=new THREE.Color(kind.edge);
+    var pos=[],cols=[],idx=[];
+    for(var i=0;i<s.length;i++){
+      var a=s[Math.max(0,i-1)],b=s[Math.min(s.length-1,i+1)];
+      var tx=b[0]-a[0],tz=b[1]-a[1],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;
+      var nx=-tz,nz=tx,cx=s[i][0],cz=s[i][1];
+      var bridge=heightAt(cx,cz)<wl+0.15&&rd.kind!=='trail';
+      for(var c=0;c<=C;c++){
+        var off=lerp(-hw,hw,c/C),x=cx+nx*off,z=cz+nz*off;
+        var y=Math.max(heightAt(x,z)+0.07,wl+(bridge?0.5:0.12));
+        pos.push(x,y,z);
+        if(bridge)col.copy(wood).offsetHSL(0,0,(c%2?0.04:-0.02));
+        else{col.copy(c===0||c===C?edge:base);
+          if(rd.kind==='trail')col.offsetHSL(0,0,(hash2(i,c,7)*0.05));}
+        cols.push(col.r,col.g,col.b);
+      }
+      if(bridge&&i%2===0)[-1,1].forEach(function(sd){
+        rails.push({x:cx+nx*hw*sd,z:cz+nz*hw*sd,y:wl+0.5,tx:tx,tz:tz});
+      });
+      if(i<s.length-1){var r0=i*(C+1),r1=(i+1)*(C+1);
+        for(var c2=0;c2<C;c2++)idx.push(r0+c2,r0+c2+1,r1+c2,r0+c2+1,r1+c2+1,r1+c2);}
+    }
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+    geo.setIndex(idx);geo.computeVertexNormals();
+    var m=new THREE.Mesh(geo,roadMat);m.receiveShadow=true;m.name='road_'+rd.kind;
+    roadsGroup.add(m);
+  });
+  if(rails.length){
+    var im=new THREE.InstancedMesh(new THREE.BoxGeometry(0.14,0.9,0.14),M('#6b4a2f',{flat:true}),rails.length);
+    var d=new THREE.Object3D();
+    rails.forEach(function(r,i){d.position.set(r.x,r.y+0.45,r.z);d.rotation.set(0,Math.atan2(r.tx,r.tz),0);d.updateMatrix();im.setMatrixAt(i,d.matrix);});
+    im.castShadow=true;im.name='bridge_posts';roadsGroup.add(im);
+  }
+}
+/* bend the terrain under roads/walls so they sit on a smooth bed instead of floating */
+function flattenAlong(paths){
+  var n=SCULPT_N,wl=mapParams.waterLevel,target=new Float32Array(n*n),weight=new Float32Array(n*n);
+  paths.forEach(function(rd){
+    var s=pathSamples(rd,1.2),hw=rd.w/2,fall=rd.fall!=null?rd.fall:3.5;
+    var raw=s.map(function(p){return heightAt(p[0],p[1]);}),prof=[];
+    var win=rd.kind==='trail'?2:5;
+    for(var i=0;i<s.length;i++){var sum=0,c=0;
+      for(var k=Math.max(0,i-win);k<=Math.min(s.length-1,i+win);k++){sum+=raw[k];c++;}
+      prof.push(sum/c);}
+    s.forEach(function(p,i){
+      if(raw[i]<wl+0.2)return; // leave rivers alone: roads become bridges there
+      forCellsNear(p[0],p[1],hw+fall,function(id,d){
+        var w=d<=hw+0.6?1:smoothstep(hw+fall,hw+0.6,d);
+        if(w>weight[id]){weight[id]=w;target[id]=prof[i];}
+      });
+    });
+  });
+  for(var id=0;id<n*n;id++){
+    if(!weight[id])continue;
+    var w=cellWorld(id%n,Math.floor(id/n)),cur=heightAt(w.x,w.z);
+    sculptData[id]+=(target[id]-cur)*weight[id];
+  }
+}
+
+/* ---- least-cost paths on a coarse grid (rivers follow valleys, trails switch back up slopes) ---- */
+function costGrid(N){
+  var size=mapParams.size,h=new Float32Array(N*N);
+  for(var j=0;j<N;j++)for(var i=0;i<N;i++)h[j*N+i]=heightAt((i/(N-1)-0.5)*size,(j/(N-1)-0.5)*size);
+  return h;
+}
+function leastCostPath(N,starts,isGoal,stepCost){
+  var dist=new Float64Array(N*N).fill(Infinity),prev=new Int32Array(N*N).fill(-1),heap=[];
+  function push(n,d){heap.push([d,n]);var i=heap.length-1;
+    while(i>0){var p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;var t=heap[p];heap[p]=heap[i];heap[i]=t;i=p;}}
+  function pop(){var top=heap[0],last=heap.pop();
+    if(heap.length){heap[0]=last;var i=0;for(;;){var l=i*2+1,r=l+1,m=i;
+      if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;
+      if(m===i)break;var t=heap[m];heap[m]=heap[i];heap[i]=t;i=m;}}
+    return top;}
+  starts.forEach(function(s){dist[s]=0;push(s,0);});
+  var dirs=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]],goal=-1;
+  while(heap.length){
+    var top=pop(),d=top[0],n=top[1];
+    if(d>dist[n])continue;
+    if(isGoal(n)){goal=n;break;}
+    var x=n%N,z=(n/N)|0;
+    for(var k=0;k<8;k++){
+      var nx=x+dirs[k][0],nz=z+dirs[k][1];
+      if(nx<0||nz<0||nx>=N||nz>=N)continue;
+      var m=nz*N+nx,nd=d+stepCost(n,m,dirs[k][2]);
+      if(nd<dist[m]){dist[m]=nd;prev[m]=n;push(m,nd);}
+    }
+  }
+  if(goal<0)return null;
+  var path=[];for(var c=goal;c>=0;c=prev[c])path.push(c);
+  path.reverse();
+  var size=mapParams.size;
+  return path.map(function(c){return[((c%N)/(N-1)-0.5)*size,(((c/N)|0)/(N-1)-0.5)*size];});
+}
+/* carve a river from one map edge to the opposite one, through the lowest valleys */
+function carveRiver(rng,width,avoid){
+  var N=73,h=costGrid(N),size=mapParams.size,wl=mapParams.waterLevel;
+  var lo=Infinity,hi=-Infinity;for(var i=0;i<h.length;i++){lo=Math.min(lo,h[i]);hi=Math.max(hi,h[i]);}
+  var span=Math.max(0.5,hi-lo),axis=rng()<0.5?0:1,inset=Math.round(N*0.1);
+  var starts=[];
+  for(var k=inset;k<N-inset;k++)starts.push(axis?k*N+inset:inset*N+k);
+  // start at the lowest third of that edge so the river enters through a valley
+  starts.sort(function(a,b){return h[a]-h[b];});starts=starts.slice(0,Math.max(3,Math.round(starts.length/4)));
+  var goalLine=N-1-inset;
+  var path=leastCostPath(N,starts,function(n){return axis?(n%N)===goalLine:((n/N)|0)===goalLine;},
+    function(a,b,len){var t=(h[b]-lo)/span;var pen=0;
+      if(avoid){var bx=((b%N)/(N-1)-0.5)*size,bz=(((b/N)|0)/(N-1)-0.5)*size;
+        pen=smoothstep(avoid.r,avoid.r*0.6,Math.hypot(bx-avoid.x,bz-avoid.z))*60;}
+      return len*(1+t*t*40+Math.max(0,h[b]-h[a])*3/span*10+pen)*(0.85+hash2(b,7,mapParams.seed)*0.15);});
+  if(!path)return null;
+  // extend both ends past the shore so the river meets the sea
+  var a=path[0],b=path[path.length-1],ext=size*0.12;
+  if(axis){path.unshift([a[0]-ext,a[1]]);path.push([b[0]+ext,b[1]]);}
+  else{path.unshift([a[0],a[1]-ext]);path.push([b[0],b[1]+ext]);}
+  var river={pts:resamplePath(path,6),w:width};
+  var s=pathSamples(river,1),hw=width/2,bank=Math.max(4,width*0.7);
+  var n=SCULPT_N,want=new Float32Array(n*n).fill(Infinity);
+  s.forEach(function(p){
+    forCellsNear(p[0],p[1],hw+bank,function(id,d){
+      var depth=d<hw?1:smoothstep(hw+bank,hw,d);
+      if(depth>0){var w=cellWorld(id%n,Math.floor(id/n)),cur=heightAt(w.x,w.z);
+        var target=lerp(cur,Math.min(cur,wl-0.9),depth);if(target<want[id])want[id]=target;}
+    });
+  });
+  for(var id=0;id<n*n;id++){
+    if(want[id]===Infinity)continue;
+    var w=cellWorld(id%n,Math.floor(id/n)),cur=heightAt(w.x,w.z);
+    if(want[id]<cur)sculptData[id]+=want[id]-cur;
+  }
+  return river;
+}
+function heightPercentile(p){
+  var N=48,arr=[],size=mapParams.size;
+  for(var j=0;j<N;j++)for(var i=0;i<N;i++){
+    var x=(i/(N-1)-0.5)*size*0.9,z=(j/(N-1)-0.5)*size*0.9;arr.push(heightAt(x,z));}
+  arr.sort(function(a,b){return a-b;});
+  return arr[Math.floor(clamp(p,0,1)*(arr.length-1))];
+}
+
+/* ---- footprint bookkeeping while a recipe places buildings ---- */
+function Lots(){this.cs=10;this.map=new Map();}
+Lots.prototype.free=function(x,z,r){
+  var cs=this.cs,gx=Math.floor(x/cs),gz=Math.floor(z/cs);
+  for(var a=gx-2;a<=gx+2;a++)for(var b=gz-2;b<=gz+2;b++){
+    var l=this.map.get(a+','+b);if(!l)continue;
+    for(var k=0;k<l.length;k++)if(Math.hypot(l[k].x-x,l[k].z-z)<l[k].r+r)return false;
+  }
+  return true;
+};
+Lots.prototype.add=function(x,z,r){var key=Math.floor(x/this.cs)+','+Math.floor(z/this.cs);
+  if(!this.map.has(key))this.map.set(key,[]);this.map.get(key).push({x:x,z:z,r:r});};
+function faceRot(fx,fz){return Math.round(Math.atan2(fx,fz)*180/Math.PI);}
+function pick(rng,arr){return arr[Math.floor(rng()*arr.length)%arr.length];}
+
+/* ---- recipe parameters (shown in the 世界 tab) ---- */
+var RECIPES={
+  town:{label:'城牆城鎮',icon:'castle',desc:'放射狀幹道＋環狀街道、城牆與城門、依距離分區的建築密度、城外農田與森林。'},
+  forest:{label:'山林',icon:'mountain',desc:'高山稜線、沿山谷尋路的河流、依海拔分布的闊葉林／針葉林／林線、蜿蜒山徑通往瞭望塔。'},
+  valley:{label:'山谷小鎮',icon:'valley',desc:'群山環繞的盆地，河流穿鎮而過（自動架橋），山坡上是茂密森林。'}
+};
+var worldOpts={recipe:'town',seed:20261216,size:150,density:0.7,cover:0.6,treeline:0.78,river:true,wall:true,
+  palette:'auto',time:'auto'};
+var lastRecipeReport='';
+
+function recipeBase(seed,o,terrain){
+  mapParams=Object.assign({},mapParams,{
+    size:o.size,seed:seed,terrainType:terrain.type,amplitude:terrain.amp,hills:terrain.hills,
+    waterLevel:terrain.water,palette:terrain.palette,plaza:terrain.plaza,
+    scatter:{tree:55,rock:30,crystal:terrain.crystal||0,flower:50},scatterSeed:seed%100000,
+    roads:[],biome:null,weather:'clear',fog:terrain.fog!=null?terrain.fog:0.35,timeOfDay:terrain.time});
+  setLayerRes(129);clearSculpt();clearPaint();
+  clearObjects();nextId=1;
+}
+function choosePalette(rng,o,list){return o.palette!=='auto'&&PALETTES[o.palette]?o.palette:pick(rng,list);}
+function chooseTime(rng,o){
+  if(o.time==='day')return 0.4;if(o.time==='dusk')return 0.9;if(o.time==='dawn')return 0.1;
+  return pick(rng,[0.32,0.42,0.55,0.86,0.12]);
+}
+
+/* walled town: radial avenues + ring streets, districts by distance, farms + forest outside */
+function recipeTown(seed,o,valley){
+  var rng=mulberry32(seed*7+3),t0=performance.now();
+  var size=o.size;
+  recipeBase(seed,o,valley?
+    {type:'basin',amp:7+rng()*3,hills:5,water:0.6,palette:choosePalette(rng,o,['meadow','autumn','snow']),plaza:true,time:chooseTime(rng,o),fog:0.45}:
+    {type:rng()<0.55?'plains':'hills',amp:1.6+rng()*1.4,hills:4+Math.floor(rng()*4),water:0.1,
+     palette:choosePalette(rng,o,['meadow','autumn','meadow','desert']),plaza:true,time:chooseTime(rng,o)});
+  var R0=9,Rw=size*(valley?0.27:0.33),R1=Rw*0.55,R2=Rw*0.86;
+  // town floor: a valley gets a flat terrace; everywhere the water table drops below the town so no puddles
+  var floorH=heightAt(0,0);
+  if(valley)forCellsNear(0,0,Rw+14,function(id,d,w){
+    sculptData[id]+=(floorH-heightAt(w.x,w.z))*smoothstep(Rw+14,Rw-2,d);});
+  var lowest=Infinity;
+  for(var sa=0;sa<240;sa++){var ang=sa*2.39996,rr=Math.sqrt((sa+0.5)/240)*(Rw+6);
+    lowest=Math.min(lowest,heightAt(Math.cos(ang)*rr,Math.sin(ang)*rr));}
+  mapParams.waterLevel=+Math.min(mapParams.waterLevel,lowest-0.45).toFixed(2);
+  var river=null;
+  if(o.river){river=carveRiver(rng,valley?7:6,{x:0,z:0,r:valley?R0+10:Rw*0.6});}
+  var roads=[],walls=[];
+  function wobblyRing(r,amp,count,phase){
+    var pts=[];for(var i=0;i<count;i++){var a=i/count*Math.PI*2+phase;
+      var rr=r*(1+(valueNoise(Math.cos(a)*1.7+seed%97,Math.sin(a)*1.7,seed)*amp));
+      pts.push([Math.cos(a)*rr,Math.sin(a)*rr]);}
+    pts.push(pts[0].slice());return pts;
+  }
+  var spokes=valley?4:3+Math.floor(rng()*3),phase=rng()*Math.PI*2,spokeAngles=[];
+  for(var i=0;i<spokes;i++){
+    var a=phase+i/spokes*Math.PI*2+(rng()-0.5)*0.35;spokeAngles.push(a);
+    var pts=[],end=size*0.56;
+    for(var d=R0;d<=end;d+=9){
+      var wob=valueNoise(d*0.05,i*3.1,seed)*Math.min(1,d/40)*6;
+      pts.push([Math.cos(a)*d-Math.sin(a)*wob,Math.sin(a)*d+Math.cos(a)*wob]);
+    }
+    roads.push({kind:'main',w:5,pts:pts});
+  }
+  roads.push({kind:'street',w:3.6,pts:wobblyRing(R1,0.08,14,phase*0.5),loop:true});
+  roads.push({kind:'street',w:3.6,pts:wobblyRing(R2,0.06,18,phase*0.3),loop:true});
+  roads.push({kind:'street',w:4.2,pts:wobblyRing(R0+1,0.0,10,0),loop:true});
+  // cross streets between rings inside each sector
+  spokeAngles.forEach(function(a,i){
+    var next=spokeAngles[(i+1)%spokes]+(i===spokes-1?Math.PI*2:0),mid=(a+next)/2;
+    if(rng()<0.85)roads.push({kind:'street',w:3.2,pts:[[Math.cos(mid)*R0,Math.sin(mid)*R0],
+      [Math.cos(mid+0.05)*(R1+R2)/2,Math.sin(mid+0.05)*(R1+R2)/2],[Math.cos(mid)*R2,Math.sin(mid)*R2]]});
+  });
+  if(o.wall&&!valley){var wr=wobblyRing(Rw,0.04,22,0);walls.push({kind:'wall',w:3,pts:wr,loop:true});}
+  // farm lanes outside the wall
+  var farmR0=Rw+8,farmR1=size*0.46;
+  mapParams.roads=roads;
+  flattenAlong(roads.concat(walls));
+  buildTerrain(); // also drapes roads and rebuilds the road index
+  var lots=new Lots(),wl=mapParams.waterLevel,count={house:0,warehouse:0,wall:0,gate:0,tower:0,lamp:0,people:0,farm:0};
+  function ok(x,z,r,clear){
+    if(Math.hypot(x,z)<R0+r)return false;
+    if(Math.abs(x)>size*0.47||Math.abs(z)>size*0.47)return false;
+    if(heightAt(x,z)<wl+0.4)return false;
+    if(roadClearance(x,z,r+8)<(clear!=null?clear:r*0.75))return false;
+    if(slopeAt(x,z)>0.45)return false;
+    return lots.free(x,z,r);
+  }
+  var wallPool=['#e8dcc8','#f0e2cc','#e5d3b3','#dfe8ee','#f7e8d8','#d9c7a8'];
+  var roofPool=['#b3543f','#3f6d8e','#7a4a2f','#2e7d6b','#8a5f3c','#9a4a3a'];
+  // centre: clock tower + lamps around the plaza
+  addObject('tower',{radius:2.1,height:11+rng()*4,roofType:'cone',flag:true,seed:seed%9973},0,0,0,1,{name:'鐘樓'});
+  lots.add(0,0,4);count.tower++;
+  for(var l=0;l<6;l++){var la=l/6*Math.PI*2;addObject('lamp',{},Math.cos(la)*(R0-2.5),Math.sin(la)*(R0-2.5),0,1);count.lamp++;}
+  // lots along every road, both sides, facing the street
+  roads.forEach(function(rd){
+    var s=pathSamples(rd,1),hw=rd.w/2,i=Math.floor(rng()*4);
+    while(i<s.length-2){
+      var p=s[i],q=s[Math.min(s.length-1,i+2)],tx=q[0]-p[0],tz=q[1]-p[1],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;
+      var r=Math.hypot(p[0],p[1]),zone=r/Rw;
+      if(zone>1.02){i+=6;continue;}
+      [-1,1].forEach(function(side){
+        if(rng()>o.density*(zone<0.5?1.05:0.9))return;
+        var big=zone<0.45,ware=zone>0.7&&rng()<0.14;
+        var wid=ware?7+rng()*3:(big?5+rng()*2.4:4.2+rng()*2),dep=ware?5.5+rng()*2:(big?4.6+rng()*1.8:4+rng()*1.6);
+        var off=hw+dep/2+1.2+rng()*0.8,nx=-tz*side,nz=tx*side;
+        var x=p[0]+nx*off,z=p[1]+nz*off,fr=Math.max(wid,dep)*0.58;
+        if(!ok(x,z,fr,dep/2+0.6))return;
+        var rot=faceRot(-nx,-nz)+Math.round((rng()-0.5)*4);
+        if(ware){addObject('warehouse',{width:wid,depth:dep,height:3.2+rng()*1.6,
+          roofType:rng()<0.6?'gable':'flat',seed:Math.floor(rng()*1e5)},x,z,rot,1);count.warehouse++;}
+        else{
+          var floors=big?2+Math.floor(rng()*3):1+Math.floor(rng()*2);
+          if(valley)floors=Math.min(floors,2);
+          addObject('house',{width:wid,depth:dep,floors:floors,
+            roofType:big?pick(rng,['gable','hip','flat','gable']):pick(rng,['gable','gable','hip']),
+            roofHeight:1.3+rng()*1.5,litRatio:0.25+rng()*0.6,
+            wallColor:pick(rng,wallPool),roofColor:pick(rng,roofPool),chimney:rng()<0.6,
+            seed:Math.floor(rng()*1e5)},x,z,rot,1);count.house++;}
+        lots.add(x,z,fr);
+      });
+      i+=Math.round(5+rng()*3);
+    }
+    // street lamps on main roads inside the walls
+    if(rd.kind==='main')for(var k=8;k<s.length;k+=15){
+      var pp=s[k],r2=Math.hypot(pp[0],pp[1]);if(r2>Rw)break;
+      var a0=s[Math.max(0,k-1)],a1=s[Math.min(s.length-1,k+1)],ax=a1[0]-a0[0],az=a1[1]-a0[1],al=Math.hypot(ax,az)||1;
+      var sd=(k/15)%2?1:-1,lx=pp[0]-az/al*(hw+0.7)*sd,lz=pp[1]+ax/al*(hw+0.7)*sd;
+      if(lots.free(lx,lz,0.4)){addObject('lamp',{height:3.4},lx,lz,0,1);lots.add(lx,lz,0.5);count.lamp++;}
+    }
+  });
+  // city wall: segments along the ring, gatehouses where avenues cross, towers at corners
+  if(walls.length){
+    var ws=pathSamples(walls[0],1),seg=7,gates=[];
+    roads.filter(function(rd){return rd.kind==='main';}).forEach(function(rd){
+      var s=pathSamples(rd,1),best=null,bd=1e9;
+      s.forEach(function(p){var d=Math.abs(Math.hypot(p[0],p[1])-Rw);if(d<bd){bd=d;best=p;}});
+      if(best)gates.push(best);
+    });
+    gates.forEach(function(g){
+      // orient the gate across the road: road direction ≈ radial
+      var a=Math.atan2(g[1],g[0]);
+      addObject('gate',{width:7,height:6.5,seed:Math.floor(rng()*1e5)},g[0],g[1],faceRot(Math.cos(a),Math.sin(a)),1);
+      lots.add(g[0],g[1],5);count.gate++;
+    });
+    for(var w=0;w+seg<ws.length;w+=seg){
+      var A=ws[w],Bq=ws[w+seg],mx=(A[0]+Bq[0])/2,mz=(A[1]+Bq[1])/2;
+      var nearGate=gates.some(function(g){return Math.hypot(g[0]-mx,g[1]-mz)<seg/2+4.6;});
+      if(nearGate)continue;
+      var dx=Bq[0]-A[0],dz=Bq[1]-A[1],len=Math.hypot(dx,dz);
+      addObject('wall',{length:len+0.9,height:4.2,thickness:1.6,seed:w},mx,mz,Math.round(Math.atan2(-dz,dx)*180/Math.PI),1);
+      count.wall++;
+      if((w/seg)%4===0){addObject('tower',{radius:1.9,height:6.5,roofType:rng()<0.5?'flat':'cone',flag:rng()<0.4,
+        wallColor:'#b9ae98',roofColor:'#5d4a3a',litRatio:0.2,seed:w},A[0],A[1],0,1);count.tower++;}
+    }
+  }
+  // farmland outside the town: painted plots + fences along the avenues
+  if(!valley)spokeAngles.forEach(function(a){
+    [-1,1].forEach(function(side){
+      for(var d=farmR0;d<farmR1-6;d+=13+rng()*4){
+        if(rng()<0.25)continue;
+        var off=side*(7+rng()*5),cx=Math.cos(a)*d-Math.sin(a)*off,cz=Math.sin(a)*d+Math.cos(a)*off;
+        if(heightAt(cx,cz)<wl+0.4||roadClearance(cx,cz,10)<3)continue;
+        var crop=rng()<0.6?5:2,fw=5+rng()*2;
+        for(var u=-fw;u<=fw;u+=1.1)for(var v=-4;v<=4;v+=1.1){
+          var px=cx+Math.cos(a)*v-Math.sin(a)*u*side*0.5,pz=cz+Math.sin(a)*v+Math.cos(a)*u*side*0.5;
+          forCellsNear(px,pz,0.7,function(id){paintData[id]=((Math.round(v/1.1)&1)&&crop===5)?1:crop;});
+        }
+        lots.add(cx,cz,6);count.farm++;
+        if(rng()<0.6){var fo=side*(fw*0.5+0.9);
+          addObject('fence',{length:9,style:'rail'},cx-Math.sin(a)*fo,cz+Math.cos(a)*fo,Math.round(Math.atan2(-Math.sin(a),Math.cos(a))*180/Math.PI),1);}
+      }
+    });
+  });
+  // townsfolk + carts on the streets
+  var shirts=['#2e7d6b','#d2691e','#9b7ede','#3f6d8e','#e85d75','#c9a227'];
+  roads.forEach(function(rd){
+    var s=pathSamples(rd,1);
+    for(var k=6;k<s.length;k+=Math.round(14+rng()*14)){
+      var p=s[k];if(Math.hypot(p[0],p[1])>Rw*1.05||heightAt(p[0],p[1])<wl+0.2)continue;
+      if(rng()<0.16&&rd.kind==='main'){
+        var b=s[Math.min(s.length-1,k+1)];
+        addObject('car',{paintColor:pick(rng,roofPool),seed:Math.floor(rng()*1e5)},p[0],p[1],faceRot(b[0]-p[0],b[1]-p[1]),1);
+      }else{
+        addObject(rng()<0.1?'robot':'human',{pose:pick(rng,['walk','walk','idle','wave']),shirt:pick(rng,shirts),
+          hairStyle:pick(rng,['cap','hat','long','mohawk','bald']),seed:Math.floor(rng()*1e5)},
+          p[0]+(rng()-0.5)*2,p[1]+(rng()-0.5)*2,Math.round(rng()*360-180),1);
+        count.people++;
+      }
+    }
+  });
+  mapParams.biome={cover:o.cover*(valley?1.1:0.85),treeline:o.treeline,patch:1,
+    clear:[{x:0,z:0,r:(valley?Rw+6:farmR1*0.92)}],shrooms:false};
+  mapParams.scatter={tree:55,rock:22,crystal:0,flower:60};
+  finishRecipe(valley?'valley':'town',seed,t0,
+    (river?'河流 ✓（'+(valley?'穿過小鎮，道路自動架橋':'在城外流過')+'）\n':'')+
+    '建築 '+count.house+' 棟住宅 · '+count.warehouse+' 座倉庫 · '+count.tower+' 座塔'+
+    (count.wall?'\n城牆 '+count.wall+' 段 · 城門 '+count.gate+' 座':'')+
+    '\n道路 '+roads.length+' 條 · 路燈 '+count.lamp+' · 居民 '+count.people+(count.farm?' · 農田 '+count.farm+' 塊':''));
+}
+
+/* mountain forest: ridges, river through the valleys, altitude-banded forest, trail up to a lookout */
+function recipeForest(seed,o){
+  var rng=mulberry32(seed*13+5),t0=performance.now();
+  recipeBase(seed,o,{type:'alpine',amp:o.size*0.11+rng()*4,hills:4+Math.floor(rng()*4),water:0,
+    palette:choosePalette(rng,o,['meadow','meadow','autumn','snow']),plaza:false,time:chooseTime(rng,o),fog:0.55});
+  mapParams.waterLevel=+(heightPercentile(0.12)).toFixed(2);
+  var river=o.river?carveRiver(rng,7+rng()*3):null;
+  var size=o.size,wl=mapParams.waterLevel,lots=new Lots(),roads=[];
+  // camp: the flattest dry spot near the river (or anywhere low)
+  var best=null,bs=1e9;
+  for(var k=0;k<500;k++){
+    var x=(rng()-0.5)*size*0.7,z=(rng()-0.5)*size*0.7,h=heightAt(x,z);
+    if(h<wl+0.8)continue;
+    var sc=slopeAt(x,z)*6+(h-wl)*0.25;
+    if(river){var rd=1e9;river.pts.forEach(function(p){rd=Math.min(rd,Math.hypot(p[0]-x,p[1]-z));});
+      sc+=Math.abs(rd-(river.w/2+10))*0.12;}
+    if(sc<bs){bs=sc;best=[x,z];}
+  }
+  best=best||[0,0];
+  // peak: the highest point at least 35% of the map away from camp
+  var N=61,h=costGrid(N),peak=0,ph=-1e9;
+  for(var n=0;n<h.length;n++){var px=((n%N)/(N-1)-0.5)*size,pz=(((n/N)|0)/(N-1)-0.5)*size;
+    if(Math.abs(px)>size*0.4||Math.abs(pz)>size*0.4)continue;
+    if(Math.hypot(px-best[0],pz-best[1])<size*0.35)continue;
+    if(h[n]>ph){ph=h[n];peak=n;}}
+  var peakX=((peak%N)/(N-1)-0.5)*size,peakZ=(((peak/N)|0)/(N-1)-0.5)*size;
+  // trail: least-cost path that hates steep grades and water -> natural switchbacks
+  var ci=Math.round((best[0]/size+0.5)*(N-1)),cj=Math.round((best[1]/size+0.5)*(N-1)),cell=size/(N-1);
+  var trail=leastCostPath(N,[cj*N+ci],function(n){return n===peak;},function(a,b,len){
+    var grade=Math.abs(h[b]-h[a])/(len*cell);
+    return len*(1+Math.pow(grade*3.2,2)*6+(h[b]<wl+0.3?60:0));
+  });
+  if(trail){roads.push({kind:'trail',w:1.9,pts:resamplePath(trail,5)});}
+  mapParams.roads=roads;
+  // camp clearing: flatten a pad for the cabins
+  forCellsNear(best[0],best[1],14,function(id,d,w){
+    var cur=heightAt(w.x,w.z),target=heightAt(best[0],best[1]);
+    sculptData[id]+=(target-cur)*smoothstep(14,8,d);
+  });
+  flattenAlong(roads);
+  buildTerrain();
+  var campH=heightAt(best[0],best[1]),count={cabin:0};
+  var cabinWall=['#8a5f3c','#7a5236','#9a6a44'],cabinRoof=['#4a3a2a','#3f4a3a','#5d4028'];
+  for(var c=0;c<4+Math.floor(rng()*3);c++){
+    var a=c/5*Math.PI*2+rng()*0.6,d=5+rng()*5,x=best[0]+Math.cos(a)*d,z=best[1]+Math.sin(a)*d;
+    if(!lots.free(x,z,3)||heightAt(x,z)<wl+0.4)continue;
+    addObject('house',{width:3.8+rng()*1.4,depth:3.6+rng()*1.2,floors:1,roofType:'gable',roofHeight:1.6+rng()*0.6,
+      wallColor:pick(rng,cabinWall),roofColor:pick(rng,cabinRoof),doorColor:'#3a2a1c',chimney:true,litRatio:0.7,
+      seed:Math.floor(rng()*1e5)},x,z,faceRot(best[0]-x,best[1]-z),1,{name:'山屋'});
+    lots.add(x,z,3);count.cabin++;
+  }
+  addObject('lamp',{height:2.4,lightColor:'#ffb35c'},best[0],best[1],0,1,{name:'營火燈'});
+  [['crate',{size:0.9}],['barrel',{}],['crate',{size:0.7}],['barrel',{}]].forEach(function(it,i){
+    var a=rng()*Math.PI*2,x=best[0]+Math.cos(a)*(2.4+i*0.5),z=best[1]+Math.sin(a)*(2.4+i*0.5);
+    addObject(it[0],it[1],x,z,Math.round(rng()*90),1);});
+  for(var p=0;p<3;p++){var a2=rng()*Math.PI*2;
+    addObject('human',{pose:pick(rng,['idle','wave','walk']),hairStyle:'hat',shirt:pick(rng,['#2e7d6b','#b3543f','#c9a227']),
+      seed:Math.floor(rng()*1e5)},best[0]+Math.cos(a2)*3.2,best[1]+Math.sin(a2)*3.2,Math.round(rng()*360),1);}
+  addObject('tower',{radius:1.3,height:6,roofType:'cone',roofHeight:1.6,flag:true,wallColor:'#8a7d6a',roofColor:'#5d4028',
+    litRatio:0.3,seed:7},peakX,peakZ,0,1,{name:'瞭望塔'});
+  mapParams.biome={cover:o.cover,treeline:o.treeline,patch:1.2,clear:[{x:best[0],z:best[1],r:11}],shrooms:true};
+  mapParams.scatter={tree:55,rock:45,crystal:rng()<0.4?14:0,flower:45};
+  finishRecipe('forest',seed,t0,
+    (river?'河流 ✓（最低成本路徑沿山谷流動）\n':'')+
+    (trail?'山徑 ✓ 從營地爬升 '+(ph-campH).toFixed(1)+' m 到瞭望塔\n':'山徑 ✗ 找不到可走路線\n')+
+    '山屋 '+count.cabin+' 間 · 林線 '+Math.round(o.treeline*100)+'% 海拔 · 森林覆蓋 '+Math.round(o.cover*100)+'%');
+}
+
+function finishRecipe(key,seed,t0,summary){
+  mapParams.scatterSeed=seed%100000;
+  buildScatter();applyLayers();applyWeather();applySun();renderMapTab();select(null);
+  recordHistory();updateStats();drawMinimap();
+  var ms=Math.round(performance.now()-t0);
+  lastRecipeReport='<b>'+RECIPES[key].label+'</b> · seed '+seed+' · '+ms+' ms\n'+summary+
+    '\n物件 '+objects.size+' · 散佈 '+scatterCount+'（InstancedMesh）';
+  var el=$('recipeReport');if(el)el.innerHTML=lastRecipeReport;
+  // frame the whole world
+  var s=mapParams.size;
+  camera.position.set(s*0.55,s*0.42,s*0.62);controls.target.set(0,heightAt(0,0),0);controls.update();
+  toast(RECIPES[key].label+'已生成 · seed '+seed+' · '+ms+' ms（可復原，同 seed 同結果）');
+}
+function runRecipe(key,seed){
+  worldOpts.recipe=key;
+  if(seed!=null)worldOpts.seed=seed;
+  var o=worldOpts;
+  if(key==='forest')recipeForest(o.seed,o);
+  else recipeTown(o.seed,o,key==='valley');
+  renderWorldTab();
+}
+function surpriseMe(){
+  var keys=Object.keys(RECIPES),key=keys[Math.floor(Math.random()*keys.length)];
+  worldOpts.seed=Math.floor(Math.random()*1e6);
+  worldOpts.density=+(0.55+Math.random()*0.4).toFixed(2);
+  worldOpts.cover=+(0.4+Math.random()*0.45).toFixed(2);
+  worldOpts.treeline=+(0.62+Math.random()*0.26).toFixed(2);
+  worldOpts.river=Math.random()<0.8;worldOpts.wall=Math.random()<0.75;
+  worldOpts.palette='auto';worldOpts.time='auto';
+  runRecipe(key);
+  if(Math.random()<0.18){mapParams.weather=pick(Math.random,['rain','snow']);applyWeather();}
+}
+
+/* ---- the 世界 tab ---- */
+function renderWorldTab(){
+  var el=$('tabWorld');if(!el)return;el.innerHTML='';
+  var h=document.createElement('h3');h.textContent='世界配方（一鍵生成）';el.appendChild(h);
+  var grid=document.createElement('div');grid.className='recipe-grid';
+  Object.keys(RECIPES).forEach(function(key){
+    var r=RECIPES[key],b=document.createElement('button');b.type='button';
+    b.className='recipe-card'+(worldOpts.recipe===key?' active':'');
+    b.innerHTML=icon(r.icon)+'<span class="rc-title">'+r.label+'</span><span class="rc-desc">'+r.desc+'</span>';
+    b.addEventListener('click',function(){runRecipe(key);});
+    grid.appendChild(b);
+  });
+  el.appendChild(grid);
+  var sb=document.createElement('button');sb.type='button';sb.className='pbtn surprise';
+  sb.innerHTML=icon('sparkle')+'給我驚喜（隨機配方＋參數）';
+  sb.addEventListener('click',surpriseMe);el.appendChild(sb);
+  var rep=document.createElement('p');rep.className='gate-result';rep.id='recipeReport';
+  rep.innerHTML=lastRecipeReport||'點上面任一張卡就會生成；調整下方參數後再點一次即可重生。';
+  el.appendChild(rep);
+  var h2=document.createElement('h3');h2.textContent='配方參數';el.appendChild(h2);
+  var palOpts=[['auto','自動（依配方）']].concat(Object.keys(PALETTES).map(function(k){return[k,PALETTES[k].label];}));
+  var defs=[
+    [N('seed','世界種子',worldOpts.seed),'seed'],
+    [R('size','世界大小（公尺）',96,220,4,worldOpts.size),'size'],
+    [R('density','建築密度',0.2,1,0.05,worldOpts.density),'density'],
+    [R('cover','森林覆蓋',0,1,0.05,worldOpts.cover),'cover'],
+    [R('treeline','林線（海拔比例）',0.35,1,0.01,worldOpts.treeline),'treeline'],
+    [T('river','河流',worldOpts.river),'river'],
+    [T('wall','城牆與城門（城鎮）',worldOpts.wall),'wall'],
+    [S('palette','色票',palOpts,worldOpts.palette),'palette'],
+    [S('time','時段',[['auto','自動'],['dawn','清晨'],['day','白天'],['dusk','黃昏']],worldOpts.time),'time']
+  ];
+  defs.forEach(function(d){
+    el.appendChild(buildControl(d[0],function(){return worldOpts[d[1]];},function(v){worldOpts[d[1]]=v;}));
+  });
+  var row=document.createElement('div');row.className='btn-row';
+  var again=document.createElement('button');again.type='button';again.className='pbtn';again.textContent='用目前參數重生';
+  again.addEventListener('click',function(){runRecipe(worldOpts.recipe);});
+  var next=document.createElement('button');next.type='button';next.className='pbtn';next.textContent='換一個 seed';
+  next.addEventListener('click',function(){runRecipe(worldOpts.recipe,Math.floor(Math.random()*1e6));});
+  row.appendChild(again);row.appendChild(next);el.appendChild(row);
+  var note=document.createElement('p');note.className='panel-note';
+  note.textContent='配方只產生一般地圖資料：地形參數、雕刻層、地表繪製、道路折線、生態參數與物件清單。生成後每棟房子、每段城牆都能點選改參數，也能存成 map.json、匯出 GLB。';
+  el.appendChild(note);
+}
+
+/* ---- biome scatter: forest patches by noise, species by altitude, treeline, boulders on steep ground ---- */
+var pineFoliageGeo=null,shroomGeo=null;
+function biomeScatter(rng,pal,instanced){
+  var mp=mapParams,b=mp.biome,size=mp.size,wl=mp.waterLevel,seed=mp.seed+mp.scatterSeed;
+  var span=Math.max(1,heightPercentile(0.985)-wl);
+  var occ=new Lots();objects.forEach(function(rec){occ.add(rec.x,rec.z,(rec.footprint||1)*rec.scale+0.5);});
+  var dens=Math.max(0.05,(mp.scatter.tree||0)/55),spacing=2.5/Math.sqrt(dens),half=size*0.48;
+  var cover=clamp(b.cover!=null?b.cover:0.6,0,1),tl=b.treeline!=null?b.treeline:0.78,patch=b.patch||1;
+  var rockK=(mp.scatter.rock||0)/30,flowerK=(mp.scatter.flower||0)/50;
+  var broad=[],pine=[],bush=[],shroom=[],rocks=[],flowers=[];
+  var snowy=mp.palette==='snow',autumn=mp.palette==='autumn';
+  if(!(mp.scatter.tree>0))cover=0;
+  for(var gz=-half;gz<half;gz+=spacing)for(var gx=-half;gx<half;gx+=spacing){
+    var x=gx+rng()*spacing,z=gz+rng()*spacing,r=rng(),r2=rng(),r3=rng();
+    var h=heightAt(x,z);if(h<wl+0.3)continue;
+    var t=(h-wl)/span,slope=slopeAt(x,z);
+    if(roadClearance(x,z,4)<1.1)continue;
+    var clr=1;
+    (b.clear||[]).forEach(function(c){clr=Math.min(clr,smoothstep(c.r*0.8,c.r*1.2,Math.hypot(x-c.x,z-c.z)));});
+    var m=(valueNoise(x*0.028*patch,z*0.028*patch,seed+77)*0.65+valueNoise(x*0.09,z*0.09,seed+91)*0.35+1)/2;
+    var forest=smoothstep(1-cover-0.1,1-cover+0.1,m)*(1-smoothstep(tl-0.05,tl+0.03,t))*(1-smoothstep(0.7,1.05,slope))*clr;
+    if(r<forest){
+      if(!occ.free(x,z,0.7))continue;
+      var pineP=clamp(smoothstep(0.15,0.5,t)*0.9+0.06+(snowy?0.45:0),0,0.97);
+      var s=(0.8+r2*0.55)*lerp(1,0.55,smoothstep(tl-0.2,tl,t));
+      var it={x:x,z:z,h:h,s:s,rot:r2*6.283,r:r3,t:t};
+      (rng()<pineP?pine:broad).push(it);
+      if(rng()<0.2*Math.max(0.3,flowerK)){var bx=x+(rng()-0.5)*2.4,bz=z+(rng()-0.5)*2.4;
+        bush.push({x:bx,z:bz,h:heightAt(bx,bz),s:0.45+rng()*0.5,rot:rng()*6.283,r:rng()});}
+      if(b.shrooms&&rng()<0.07){var mx=x+(rng()-0.5)*1.8,mz=z+(rng()-0.5)*1.8;
+        shroom.push({x:mx,z:mz,h:heightAt(mx,mz),s:0.5+rng()*0.6,rot:rng()*6.283,r:rng()});}
+    }else if(t<tl&&slope<0.32&&clr>0.5&&r3<0.07*flowerK*(1-forest)){
+      flowers.push({x:x,z:z,h:h,s:0.75+r2*0.6,rot:r2*6.283,r:rng()});
+    }
+    if(rng()<0.1*rockK*(smoothstep(0.55,0.9,slope)+smoothstep(tl-0.05,tl+0.1,t)*0.8+0.08)&&occ.free(x,z,0.8)){
+      rocks.push({x:x,z:z,h:h,s:0.7+r2*(t>tl?1.4:0.8),rot:r2*6.283,r:r3});
+    }
+  }
+  var leaf=new THREE.Color(pal.leaf),pineCol=new THREE.Color('#2e5d43').lerp(new THREE.Color(pal.leaf),0.2);
+  var white=new THREE.Color(pal.peak),autumnCols=['#d2691e','#c9a227','#b3543f','#8a9a3a','#e08a3c'];
+  // broadleaf: trunk + two canopy lobes
+  instanced(new THREE.CylinderGeometry(0.13,0.24,1,6),M('#6b4a2f',{flat:true}),broad,function(sp,d){
+    d.position.set(sp.x,sp.h+1*sp.s,sp.z);d.scale.set(sp.s,2*sp.s,sp.s);d.rotation.y=sp.rot;});
+  function leafColor(sp,c){
+    if(autumn&&sp.r<0.75)c.set(autumnCols[Math.floor(sp.r*7)%autumnCols.length]);else c.copy(leaf);
+    c.offsetHSL((sp.r-0.5)*0.04,0,(sp.r-0.5)*0.12);}
+  instanced(new THREE.IcosahedronGeometry(1,0),M('#ffffff',{flat:true,rough:0.95}),broad,function(sp,d){
+    d.position.set(sp.x,sp.h+2.9*sp.s,sp.z);d.scale.set(1.3*sp.s,1.45*sp.s,1.3*sp.s);d.rotation.set(sp.r*2,sp.rot,0);},leafColor);
+  instanced(new THREE.IcosahedronGeometry(1,0),M('#ffffff',{flat:true,rough:0.95}),broad,function(sp,d){
+    d.position.set(sp.x+Math.cos(sp.rot)*0.7*sp.s,sp.h+3.7*sp.s,sp.z+Math.sin(sp.rot)*0.7*sp.s);
+    d.scale.setScalar(0.85*sp.s);d.rotation.set(sp.r*3,sp.rot*2,0);},
+    function(sp,c){leafColor(sp,c);c.offsetHSL(0,0,0.04);});
+  // conifers: trunk + three stacked cones baked into one geometry
+  if(!pineFoliageGeo){
+    var cones=[[1.25,1.8,1.55],[0.95,1.55,2.45],[0.62,1.3,3.3]].map(function(c){
+      var g=new THREE.ConeGeometry(c[0],c[1],8);return{geo:g,matrix:new THREE.Matrix4().makeTranslation(0,c[2],0)};});
+    pineFoliageGeo=mergeGeometries(cones);cones.forEach(function(c){c.geo.dispose();});
+  }
+  instanced(new THREE.CylinderGeometry(0.1,0.18,1,6),M('#5d4028',{flat:true}),pine,function(sp,d){
+    d.position.set(sp.x,sp.h+0.6*sp.s,sp.z);d.scale.set(sp.s,1.2*sp.s,sp.s);});
+  instanced(pineFoliageGeo.clone(),M('#ffffff',{flat:true,rough:0.92}),pine,function(sp,d){
+    d.position.set(sp.x,sp.h,sp.z);d.scale.set(sp.s,sp.s*(1.05+sp.r*0.3),sp.s);d.rotation.y=sp.rot;},
+    function(sp,c){c.copy(pineCol).offsetHSL((sp.r-0.5)*0.03,0,(sp.r-0.5)*0.1);
+      var frost=snowy?0.08+smoothstep(0.35,tl,sp.t)*0.42:smoothstep(tl-0.14,tl,sp.t)*0.3;
+      c.lerp(white,frost);});
+  instanced(new THREE.IcosahedronGeometry(0.6,0),M('#ffffff',{flat:true,rough:1}),bush,function(sp,d){
+    d.position.set(sp.x,sp.h+0.25*sp.s,sp.z);d.scale.set(sp.s*1.3,sp.s*0.8,sp.s*1.3);d.rotation.y=sp.rot;},
+    function(sp,c){c.copy(leaf).offsetHSL(0,0,-0.06+(sp.r-0.5)*0.08);});
+  if(shroom.length){
+    if(!shroomGeo){shroomGeo=mergeGeometries([
+      {geo:new THREE.CylinderGeometry(0.05,0.07,0.32,6),matrix:new THREE.Matrix4().makeTranslation(0,0.16,0)},
+      {geo:new THREE.SphereGeometry(0.17,8,4,0,Math.PI*2,0,Math.PI/2),matrix:new THREE.Matrix4().makeTranslation(0,0.3,0)}]);}
+    instanced(shroomGeo.clone(),M(pal.crystal,{emissive:pal.crystal,ei:0.9,rough:0.5}),shroom,function(sp,d){
+      d.position.set(sp.x,sp.h,sp.z);d.scale.setScalar(sp.s);d.rotation.y=sp.rot;});
+  }
+  instanced(new THREE.DodecahedronGeometry(0.62,0),M('#ffffff',{flat:true,rough:1}),rocks,function(sp,d){
+    d.position.set(sp.x,sp.h+0.15*sp.s,sp.z);d.scale.set(sp.s*1.25,sp.s*0.8,sp.s);d.rotation.set(sp.r*3,sp.rot,sp.r*2);},
+    function(sp,c){c.set(pal.rock).offsetHSL(0,0,(sp.r-0.5)*0.1);});
+  instanced(new THREE.CylinderGeometry(0.025,0.04,0.55,5),M('#3f7d3a'),flowers,function(sp,d){
+    d.position.set(sp.x,sp.h+0.27*sp.s,sp.z);d.scale.set(1,sp.s,1);});
+  var petalColors=['#e85d75','#f2b134','#ffffff','#9b7ede','#ff8c42','#57d9c5'];
+  instanced(new THREE.IcosahedronGeometry(0.15,0),M('#ffffff',{flat:true}),flowers,function(sp,d){
+    d.position.set(sp.x,sp.h+0.58*sp.s,sp.z);d.scale.set(sp.s,sp.s*0.75,sp.s);d.rotation.y=sp.rot;},
+    function(sp,c){c.set(petalColors[Math.floor(sp.r*petalColors.length)%petalColors.length]);});
+  return broad.length+pine.length+bush.length+shroom.length+rocks.length+flowers.length;
+}
+
 /* ---------------- init ---------------- */
 buildPalette();
 buildBrushPalette();
 renderMapTab();
 renderBrushTab();
-loadVillage();
+renderWorldTab();
+runRecipe('town');
 historyStack=[];historyIdx=-1;recordHistory();
 lastSavedSnapshot=historyStack[historyIdx];
 setMode('place');
