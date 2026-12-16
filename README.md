@@ -88,6 +88,20 @@ min_path_width、palette、budget。
 | 城牆城鎮 150 m（169 物件） | 2,329 draw calls | 129 |
 | 城牆城鎮 220 m（333 物件、4,951 零件） | 4,390 draw calls | 183 |
 
+### 水力侵蝕
+
+模擬雨滴從坡上往下流：陡處帶走泥沙、流速變慢時沉積，雨滴到水邊會把泥沙堆成沖積扇。效果是稜線變銳利、沖蝕溝變深、谷底變平。
+結果寫進雕刻層，所以會存檔、可復原，也能再用筆刷修改。
+防呆規則：每格最多挖低 2.5 m、堆高 1.8 m，不會挖到水位以下（不會憑空多出湖），相同 seed 結果相同。
+山林與山谷小鎮配方預設開啟（世界分頁可選關閉／輕微／標準／強烈），地圖分頁「水力侵蝕一次」可套用到任何地圖。
+
+### GLB 匯出
+
+- 「匯出 GLB」：每個 instance 攤平成獨立節點，任何 viewer 都能開。
+- 「匯出 GLB（GPU 實例化，引擎用）」：同形狀同顏色的 instance 合併成一個節點，transform 寫在 `EXT_mesh_gpu_instancing`。
+  預設城鎮從 10.17 MB 降到 4.10 MB；兩種格式都通過 Khronos glTF Validator（0 錯誤、0 警告）。
+  Blender、Unity glTFast、Godot 都支援這個 extension；不支援的 viewer 只會在原點顯示一份。
+
 ## 路線圖（依價值排序）
 
 1. **更多類別**：furniture（桌椅櫃）、weapon（劍槍盾）、character/creature（身體比例參數+分件，骨架在 Blender）、modular kit（牆/地板/門窗模組拼建築）

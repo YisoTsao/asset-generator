@@ -259,6 +259,7 @@
         <button class="pbtn" id="btnImport" type="button">匯入 map.json（v1 / v2）…</button>
         <input type="file" id="fileImport" accept="application/json,.json" hidden>
         <button class="pbtn" id="btnExportGlb" type="button">匯出 GLB（選中優先，否則全場景）</button>
+        <button class="pbtn" id="btnExportGlbInst" type="button">匯出 GLB（GPU 實例化，引擎用）</button>
         <button class="pbtn" id="btnImportGlb" type="button">匯入外部 GLB 當靜態物件…</button>
         <input type="file" id="fileGlb" accept=".glb,model/gltf-binary" hidden>
       </div>
@@ -2183,6 +2184,19 @@ function renderMapTab(){
   var b2=document.createElement('button');b2.type='button';b2.className='pbtn';b2.textContent='隨機地圖';
   b2.addEventListener('click',function(){randomMap();});
   row.appendChild(b1);row.appendChild(b2);el.appendChild(row);
+  var rowE=document.createElement('div');rowE.className='btn-row';
+  var bErode=document.createElement('button');bErode.type='button';bErode.className='pbtn';bErode.textContent='水力侵蝕一次';
+  bErode.addEventListener('click',function(){
+    if(SCULPT_N<129){ // resample existing sculpt/paint onto the finer grid first (still reading the old one)
+      var newS=new Float32Array(129*129),newP=new Uint8Array(129*129);
+      for(var id=0;id<129*129;id++){var w=cellWorld2(id);newS[id]=sculptAt(w.x,w.z);newP[id]=paintAt(w.x,w.z);}
+      setLayerRes(129);sculptData=newS;paintData=newP;
+    }
+    var r=erodeTerrain(Math.floor(Math.random()*1e6),1);
+    rebuildWorldAfterTerrain();recordHistory();
+    toast('水力侵蝕完成：'+Math.round(r.drops/1000)+'k 雨滴，搬移 '+Math.round(r.moved)+' m³（可復原）');
+  });
+  rowE.appendChild(bErode);el.appendChild(rowE);
   var row2=document.createElement('div');row2.className='btn-row';
   var bCheck=document.createElement('button');bCheck.type='button';bCheck.className='pbtn';bCheck.textContent='檢查地圖';
   var gate=document.createElement('p');gate.className='gate-result';gate.id='gateResult';
@@ -3132,7 +3146,8 @@ $('btnRandomMap').addEventListener('click',randomMap);
 $('btnDownloadProject').addEventListener('click',downloadProject);
 $('btnScreenshot').addEventListener('click',downloadScreenshot);
 $('btnExportV2').addEventListener('click',function(){download('map-v2.json',serializeV2());toast('已下載 map-v2.json（規格書格式）');});
-$('btnExportGlb').addEventListener('click',exportGLB);
+$('btnExportGlb').addEventListener('click',function(){exportGLB(false);});
+$('btnExportGlbInst').addEventListener('click',function(){exportGLB(true);});
 $('btnImportGlb').addEventListener('click',function(){$('fileGlb').click();});
 $('fileGlb').addEventListener('change',function(e){
   var f=e.target.files[0];if(f)importGLBFile(f);e.target.value='';
@@ -3353,14 +3368,15 @@ function downloadScreenshot(){
 }
 
 /* ---------------- GLB export / import (simplified, self-contained) ---------------- */
-function exportGLB(){
+function exportGLB(instancing){
+  instancing=instancing===true;
   scene.updateMatrixWorld(true);
   var roots=[],scopeName;
   var recs=selectedRecs();
   if(recs.length){roots=recs.map(function(r){return r.group;});scopeName='已選 '+recs.length+' 個物件';}
   else{roots=[terrainMesh,waterMesh,scatterGroup,objectsGroup,kitGroup,roadsGroup].filter(Boolean);scopeName='全場景';}
   kitFlush();
-  var binParts=[],binLen=0,bufferViews=[],accessors=[],materials=[],matIndex={},meshes=[],nodes=[];
+  var instNodes=0,instCount=0,binParts=[],binLen=0,bufferViews=[],accessors=[],materials=[],matIndex={},meshes=[],nodes=[];
   function pushBin(arr){
     var bytes=new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength);
     var pad=(4-(binLen%4))%4;
@@ -3370,7 +3386,7 @@ function exportGLB(){
     return bufferViews.length-1;
   }
   function addAccessor(arr,compType,type,minMax){
-    var acc={bufferView:pushBin(arr),componentType:compType,count:arr.length/(type==='VEC3'?3:1),type:type};
+    var acc={bufferView:pushBin(arr),componentType:compType,count:arr.length/({SCALAR:1,VEC3:3,VEC4:4}[type]),type:type};
     if(minMax){acc.min=minMax[0];acc.max=minMax[1];}
     accessors.push(acc);return accessors.length-1;
   }
@@ -3391,7 +3407,7 @@ function exportGLB(){
     return matIndex[key];
   }
   var v=new THREE.Vector3(),nm=new THREE.Matrix3();
-  function addMesh(geo,mat,matrix,name,tint){
+  function addMesh(geo,mat,matrix,name,tint,meshOnly){
     var posAttr=geo.attributes.position;if(!posAttr)return;
     var count=posAttr.count;
     var positions=new Float32Array(count*3),normals=new Float32Array(count*3);
@@ -3422,6 +3438,7 @@ function exportGLB(){
     }
     var prim={attributes:attrs,indices:addAccessor(idx,5125,'SCALAR'),material:materialFor(mat,vertexColors,tint)};
     meshes.push({name:name||'mesh',primitives:[prim]});
+    if(meshOnly)return meshes.length-1;
     nodes.push({name:name||'mesh',mesh:meshes.length-1});
   }
   if(recs.length)recs.forEach(function(rec){
@@ -3438,7 +3455,26 @@ function exportGLB(){
       var oid=o.userData.oid,rec=oid?objects.get(oid):null;
       var name=rec?(rec.type+'_'+rec.id):(o.name||'mesh');
       var mats=Array.isArray(o.material)?o.material:[o.material];
-      if(o.isInstancedMesh){
+      if(o.isInstancedMesh&&instancing){
+        // one mesh + one node per (shape, colour) carrying the instance transforms (EXT_mesh_gpu_instancing)
+        var groupsByColor=new Map(),m4=new THREE.Matrix4(),cc=new THREE.Color();
+        var pv=new THREE.Vector3(),qv=new THREE.Quaternion(),sv=new THREE.Vector3();
+        for(var gi=0;gi<o.count;gi++){
+          o.getMatrixAt(gi,m4);if(Math.abs(m4.determinant())<1e-12)continue;
+          var ck=o.instanceColor?(o.getColorAt(gi,cc),cc.getHexString()):'-';
+          if(!groupsByColor.has(ck))groupsByColor.set(ck,{tint:o.instanceColor?cc.clone():null,ms:[]});
+          groupsByColor.get(ck).ms.push(new THREE.Matrix4().multiplyMatrices(o.matrixWorld,m4));
+        }
+        groupsByColor.forEach(function(gr,ck){
+          var mi=addMesh(o.geometry,mats[0],new THREE.Matrix4(),(o.name||'inst')+'_'+ck,gr.tint,true);
+          var T=new Float32Array(gr.ms.length*3),Rq=new Float32Array(gr.ms.length*4),S=new Float32Array(gr.ms.length*3);
+          gr.ms.forEach(function(mm,k){mm.decompose(pv,qv,sv);
+            T.set([pv.x,pv.y,pv.z],k*3);Rq.set([qv.x,qv.y,qv.z,qv.w],k*4);S.set([sv.x,sv.y,sv.z],k*3);});
+          nodes.push({name:(o.name||'inst')+'_'+ck,mesh:mi,extensions:{EXT_mesh_gpu_instancing:{attributes:{
+            TRANSLATION:addAccessor(T,5126,'VEC3'),ROTATION:addAccessor(Rq,5126,'VEC4'),SCALE:addAccessor(S,5126,'VEC3')}}}});
+          instNodes++;instCount+=gr.ms.length;
+        });
+      }else if(o.isInstancedMesh){
         var im=new THREE.Matrix4(),tint=new THREE.Color(),kb=o.userData.kit;
         for(var i=0;i<o.count;i++){
           o.getMatrixAt(i,im);
@@ -3457,6 +3493,7 @@ function exportGLB(){
     scene:0,scenes:[{nodes:nodes.map(function(_,i){return i;})}],
     nodes:nodes,meshes:meshes,materials:materials,accessors:accessors,bufferViews:bufferViews,
     buffers:[{byteLength:binLen}]};
+  if(instNodes)gltf.extensionsUsed=['EXT_mesh_gpu_instancing'];
   var jsonBytes=new TextEncoder().encode(JSON.stringify(gltf));
   var jsonPad=(4-(jsonBytes.length%4))%4;
   var binPad=(4-(binLen%4))%4;
@@ -3471,10 +3508,10 @@ function exportGLB(){
   binParts.forEach(function(part){out.set(part,off);off+=part.byteLength;});
   var blob=new Blob([out],{type:'model/gltf-binary'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=recs.length?'selected-objects.glb':'map-scene.glb';
+  a.download=(recs.length?'selected-objects':'map-scene')+(instancing?'-instanced':'')+'.glb';
   document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
-  toast('已匯出 GLB（'+scopeName+'，'+meshes.length+' 個 mesh，Y 朝上/公尺）');
+  toast('已匯出 GLB（'+scopeName+'，'+meshes.length+' 個 mesh'+(instNodes?'，'+instNodes+' 個實例化節點共 '+instCount.toLocaleString()+' 個 instance':'')+'，Y 朝上/公尺）');
 }
 function importGLBFile(file){
   if(file.size>25*1024*1024){toast('GLB 超過 25MB，原型匯入上限 25MB');return;}
@@ -3832,6 +3869,7 @@ function setLayerRes(n){
   if(n===SCULPT_N&&sculptData.length===n*n)return;
   SCULPT_N=n;sculptData=new Float32Array(n*n);paintData=new Uint8Array(n*n);
 }
+function cellWorld2(id){var n=129,s=mapParams.size;return{x:((id%n)/(n-1)-0.5)*s,z:((Math.floor(id/n))/(n-1)-0.5)*s};}
 function cellWorld(i,j){var n=SCULPT_N,s=mapParams.size;return{x:(i/(n-1)-0.5)*s,z:(j/(n-1)-0.5)*s};}
 function forCellsNear(x,z,r,fn){
   var n=SCULPT_N,size=mapParams.size,cell=size/(n-1);
@@ -4031,6 +4069,76 @@ function carveRiver(rng,width,avoid){
   }
   return river;
 }
+
+/* ---- hydraulic erosion: seeded rain droplets run downhill, pick up sediment on steep ground and drop it where
+   they slow down. Carves gullies, sharpens ridges and builds alluvial fans. The result is written into the
+   sculpt layer, so it is saved, undoable and editable like any brush stroke. ---- */
+function erodeTerrain(seed,strength){
+  var n=SCULPT_N,size=mapParams.size,cell=size/(n-1),wl=mapParams.waterLevel,rng=mulberry32(seed*31+977);
+  var H=new Float32Array(n*n);
+  for(var id=0;id<n*n;id++){var w=cellWorld(id%n,Math.floor(id/n));H[id]=heightAt(w.x,w.z);}
+  var H0=H.slice();
+  // heights are in metres, cells are `cell` metres apart: work in cell units so slopes are dimensionless
+  var inertia=0.06,capK=1.8,minCap=0.01,dep=0.25,ero=0.12,evap=0.02,grav=4,steps=48,R=2,maxCut=2.5,maxFill=1.8;
+  var brushOff=[],brushW=[],wsum=0;
+  for(var by=-R;by<=R;by++)for(var bx=-R;bx<=R;bx++){var d=Math.hypot(bx,by);if(d<=R){brushOff.push([bx,by]);brushW.push(R-d);wsum+=R-d;}}
+  brushW=brushW.map(function(v){return v/wsum;});
+  function hg(px,pz){ // bilinear height + gradient in cell space
+    var ix=px|0,iz=pz|0,fx=px-ix,fz=pz-iz,i=iz*n+ix;
+    var a=H[i],b=H[i+1],c=H[i+n],d=H[i+n+1];
+    return{h:a*(1-fx)*(1-fz)+b*fx*(1-fz)+c*(1-fx)*fz+d*fx*fz,
+      gx:((b-a)*(1-fz)+(d-c)*fz)/cell,gz:((c-a)*(1-fx)+(d-b)*fx)/cell};
+  }
+  function dropAt(px,pz,amt){
+    if(!(amt>0))return;
+    px=clamp(px,0,n-2.001);pz=clamp(pz,0,n-2.001);
+    var ix=px|0,iz=pz|0,fx=px-ix,fz=pz-iz,i0=iz*n+ix;
+    [[i0,(1-fx)*(1-fz)],[i0+1,fx*(1-fz)],[i0+n,(1-fx)*fz],[i0+n+1,fx*fz]].forEach(function(c){
+      H[c[0]]=Math.min(H[c[0]]+amt*c[1],H0[c[0]]+maxFill);});
+  }
+  var drops=Math.round(n*n*1.4*(strength||1));
+  for(var k=0;k<drops;k++){
+    var px=1+rng()*(n-3),pz=1+rng()*(n-3),dx=0,dz=0,speed=1,water=1,sed=0;
+    for(var st=0;st<steps;st++){
+      var ix=px|0,iz=pz|0,fx=px-ix,fz=pz-iz,g=hg(px,pz);
+      if(g.h<wl+0.1){dropAt(px,pz,sed*0.5);sed=0;break;} // reaching water: drop the load as a fan
+      dx=dx*inertia-g.gx*(1-inertia);dz=dz*inertia-g.gz*(1-inertia);
+      var len=Math.hypot(dx,dz);if(len<1e-6)break;
+      dx/=len;dz/=len;px+=dx;pz+=dz;
+      if(px<1||pz<1||px>=n-2||pz>=n-2)break;
+      var nh=hg(px,pz).h,dh=nh-g.h;
+      var cap=Math.max(-dh/cell,minCap)*speed*water*capK;
+      if(sed>cap||dh>0){
+        var amt=dh>0?Math.min(dh,sed):(sed-cap)*dep;sed-=amt;
+        dropAt(px-dx,pz-dz,amt);
+      }else{
+        var take=Math.min((cap-sed)*ero,-dh);
+        for(var q=0;q<brushOff.length;q++){
+          var cx=ix+brushOff[q][0],cz=iz+brushOff[q][1];
+          if(cx<0||cz<0||cx>=n||cz>=n)continue;
+          var ci=cz*n+cx,floor=Math.max(H0[ci]-maxCut,Math.min(H0[ci],wl+0.3)); // never dig new lakes
+          var got=Math.min(take*brushW[q],Math.max(0,H[ci]-floor));
+          H[ci]-=got;sed+=got;
+        }
+      }
+      speed=Math.sqrt(Math.max(0,speed*speed+(-dh/cell)*grav));
+      water*=1-evap;
+    }
+    if(sed>0)dropAt(px,pz,sed*0.5);
+  }
+  var D=new Float32Array(n*n);
+  for(var zz=0;zz<n;zz++)for(var xx=0;xx<n;xx++){
+    var sum=0,wsum2=0;
+    for(var oz=-1;oz<=1;oz++)for(var ox=-1;ox<=1;ox++){
+      var ax=xx+ox,az=zz+oz;if(ax<0||az<0||ax>=n||az>=n)continue;
+      var wgt=ox||oz?(ox&&oz?1:2):4;sum+=(H[az*n+ax]-H0[az*n+ax])*wgt;wsum2+=wgt;}
+    D[zz*n+xx]=sum/wsum2;
+  }
+  var moved=0;
+  for(var j=0;j<n*n;j++){var dlt=H0[j]>wl+0.3?Math.max(D[j],wl+0.3-H0[j]):Math.max(D[j],0); /* smoothing must not dig ponds either */sculptData[j]=clamp(sculptData[j]+dlt,-30,30);moved+=Math.abs(dlt);}
+  return{drops:drops,moved:moved*cell*cell};
+}
+
 function heightPercentile(p){
   var N=48,arr=[],size=mapParams.size;
   for(var j=0;j<N;j++)for(var i=0;i<N;i++){
@@ -4153,7 +4261,7 @@ var RECIPES={
   forest:{label:'山林',icon:'mountain',desc:'高山稜線、沿山谷尋路的河流、依海拔分布的闊葉林／針葉林／林線、蜿蜒山徑通往瞭望塔。'},
   valley:{label:'山谷小鎮',icon:'valley',desc:'群山環繞的盆地，河流穿鎮而過（自動架橋），山坡上是茂密森林。'}
 };
-var worldOpts={recipe:'town',seed:20261216,size:150,density:0.7,cover:0.6,treeline:0.78,river:true,wall:true,
+var worldOpts={recipe:'town',seed:20261216,size:150,density:0.7,cover:0.6,treeline:0.78,river:true,wall:true,erosion:1,
   palette:'auto',time:'auto'};
 var lastRecipeReport='';
 
@@ -4181,6 +4289,7 @@ function recipeTown(seed,o,valley){
     {type:rng()<0.55?'plains':'hills',amp:1.6+rng()*1.4,hills:4+Math.floor(rng()*4),water:0.1,
      palette:choosePalette(rng,o,['meadow','autumn','meadow','desert']),plaza:true,time:chooseTime(rng,o)});
   var R0=9,Rw=size*(valley?0.27:0.33),R1=Rw*0.5,R2=Rw*0.78;
+  if(valley&&o.erosion)erodeTerrain(seed,o.erosion*0.8);
   // town floor: a valley gets a flat terrace; everywhere the water table drops below the town so no puddles
   var floorH=heightAt(0,0);
   forCellsNear(0,0,Rw+14,function(id,d,w){
@@ -4392,6 +4501,8 @@ function recipeForest(seed,o){
   recipeBase(seed,o,{type:'alpine',amp:o.size*0.11+rng()*4,hills:4+Math.floor(rng()*4),water:0,
     palette:choosePalette(rng,o,['meadow','meadow','autumn','snow']),plaza:false,time:chooseTime(rng,o),fog:0.55});
   mapParams.waterLevel=+(heightPercentile(0.12)).toFixed(2);
+  var eroded=o.erosion?erodeTerrain(seed,o.erosion):null;
+  if(eroded)mapParams.waterLevel=+(heightPercentile(0.12)).toFixed(2); // sediment filled the old lows
   var river=o.river?carveRiver(rng,7+rng()*3):null;
   var size=o.size,wl=mapParams.waterLevel,lots=new Lots(),roads=[];
   // camp: the flattest dry spot near the river (or anywhere low)
@@ -4449,6 +4560,7 @@ function recipeForest(seed,o){
   mapParams.biome={cover:o.cover,treeline:o.treeline,patch:1.2,clear:[{x:best[0],z:best[1],r:11}],shrooms:true};
   mapParams.scatter={tree:55,rock:45,crystal:rng()<0.4?14:0,flower:45};
   finishRecipe('forest',seed,t0,
+    (eroded?'水力侵蝕 ✓ '+Math.round(eroded.drops/1000)+'k 雨滴 · 搬移 '+Math.round(eroded.moved)+' m³ 土石\n':'')+
     (river?'河流 ✓（最低成本路徑沿山谷流動）\n':'')+
     (trail?'山徑 ✓ 從營地爬升 '+(ph-campH).toFixed(1)+' m 到瞭望塔\n':'山徑 ✗ 找不到可走路線\n')+
     '山屋 '+count.cabin+' 間 · 林線 '+Math.round(o.treeline*100)+'% 海拔 · 森林覆蓋 '+Math.round(o.cover*100)+'%');
@@ -4514,13 +4626,15 @@ function renderWorldTab(){
     [R('density','建築密度',0.2,1,0.05,worldOpts.density),'density'],
     [R('cover','森林覆蓋',0,1,0.05,worldOpts.cover),'cover'],
     [R('treeline','林線（海拔比例）',0.35,1,0.01,worldOpts.treeline),'treeline'],
+    [S('erosion','水力侵蝕（山林／山谷）',[['0','關閉'],['0.5','輕微'],['1','標準'],['2','強烈']],String(worldOpts.erosion)),'erosion'],
     [T('river','河流',worldOpts.river),'river'],
     [T('wall','城牆與城門（城鎮）',worldOpts.wall),'wall'],
     [S('palette','色票',palOpts,worldOpts.palette),'palette'],
     [S('time','時段',[['auto','自動'],['dawn','清晨'],['day','白天'],['dusk','黃昏']],worldOpts.time),'time']
   ];
   defs.forEach(function(d){
-    el.appendChild(buildControl(d[0],function(){return worldOpts[d[1]];},function(v){worldOpts[d[1]]=v;}));
+    el.appendChild(buildControl(d[0],function(){return d[1]==='erosion'?String(worldOpts.erosion):worldOpts[d[1]];},
+      function(v){worldOpts[d[1]]=d[1]==='erosion'?parseFloat(v):v;}));
   });
   var row=document.createElement('div');row.className='btn-row';
   var again=document.createElement('button');again.type='button';again.className='pbtn';again.textContent='用目前參數重生';
