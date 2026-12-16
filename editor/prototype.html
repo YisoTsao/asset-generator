@@ -3879,6 +3879,99 @@ function heightPercentile(p){
   return arr[Math.floor(clamp(p,0,1)*(arr.length-1))];
 }
 
+
+/* ---- city blocks: flood-fill the space the street network encloses, then recursively split each block
+   along its principal axis (oriented-bounding-box subdivision) until parcels reach the target size ---- */
+function pointInPoly(x,z,pts){
+  var inside=false;
+  for(var i=0,j=pts.length-1;i<pts.length;j=i++){
+    var a=pts[i],b=pts[j];
+    if(((a[1]>z)!==(b[1]>z))&&(x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]))inside=!inside;
+  }
+  return inside;
+}
+function polyDist(x,z,pts){
+  var best=1e9;
+  for(var i=0;i<pts.length-1;i++)best=Math.min(best,distToSeg(x,z,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]));
+  return best;
+}
+function subdivideBlocks(opt){
+  var R=opt.R,N=Math.ceil(2*(R+2))+1,org=-(R+2),wl=mapParams.waterLevel,rng=opt.rng;
+  var owner=new Int32Array(N*N),clear=new Float32Array(N*N);
+  var wallPts=opt.wall?pathSamples(opt.wall,2):null;
+  for(var j=0;j<N;j++)for(var i=0;i<N;i++){
+    var id=j*N+i,x=org+i,z=org+j,r=Math.hypot(x,z),good=r>=opt.R0&&r<=R;
+    if(good&&wallPts&&r>R*0.75)good=pointInPoly(x,z,wallPts)&&polyDist(x,z,wallPts)>3.4;
+    if(good){clear[id]=roadClearance(x,z,6);good=clear[id]>0.9;}
+    if(good)good=heightAt(x,z)>=wl+0.4&&slopeAt(x,z)<=0.8;
+    owner[id]=good?0:-1;
+  }
+  // connected free regions = blocks
+  var blocks=[],queue=new Int32Array(N*N),label=0;
+  for(var s0=0;s0<N*N;s0++){
+    if(owner[s0]!==0)continue;
+    label--;var head=0,tail=0,cells=[];queue[tail++]=s0;owner[s0]=label;
+    while(head<tail){
+      var c=queue[head++];cells.push(c);
+      var ci=c%N,cj=(c/N)|0;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+        var ni=ci+d[0],nj=cj+d[1];if(ni<0||nj<0||ni>=N||nj>=N)return;
+        var n=nj*N+ni;if(owner[n]===0){owner[n]=label;queue[tail++]=n;}
+      });
+    }
+    if(cells.length>=24)blocks.push(cells);
+  }
+  for(var k=0;k<owner.length;k++)if(owner[k]<0)owner[k]=0; // owner now: 0 = none, >0 = parcel id
+  var parcels=[];
+  function cx(c){return org+c%N;}function cz(c){return org+((c/N)|0);}
+  function stats(cells){
+    var mx=0,mz=0;cells.forEach(function(c){mx+=cx(c);mz+=cz(c);});mx/=cells.length;mz/=cells.length;
+    var sxx=0,szz=0,sxz=0;
+    cells.forEach(function(c){var dx=cx(c)-mx,dz=cz(c)-mz;sxx+=dx*dx;szz+=dz*dz;sxz+=dx*dz;});
+    var th=0.5*Math.atan2(2*sxz,sxx-szz);
+    return{mx:mx,mz:mz,u:[Math.cos(th),Math.sin(th)],v:[-Math.sin(th),Math.cos(th)]};
+  }
+  function extent(cells,ax){
+    var lo=1e9,hi=-1e9;
+    cells.forEach(function(c){var p=cx(c)*ax[0]+cz(c)*ax[1];if(p<lo)lo=p;if(p>hi)hi=p;});
+    return[lo-0.5,hi+0.5];
+  }
+  function leaf(cells,st,blockId){
+    var front=cells.filter(function(c){return clear[c]<2.4;});
+    var f;
+    if(front.length>=3){
+      var fx=0,fz=0;front.forEach(function(c){fx+=cx(c);fz+=cz(c);});
+      fx=fx/front.length-st.mx;fz=fz/front.length-st.mz;
+      // snap the facing to the parcel's own axes so buildings sit square in their lot
+      var du=fx*st.u[0]+fz*st.u[1],dv=fx*st.v[0]+fz*st.v[1];
+      f=Math.abs(du)>=Math.abs(dv)?[st.u[0]*Math.sign(du||1),st.u[1]*Math.sign(du||1)]:[st.v[0]*Math.sign(dv||1),st.v[1]*Math.sign(dv||1)];
+    }else f=st.v;
+    var p=[-f[1],f[0]],ef=extent(cells,f),ep=extent(cells,p),pid=parcels.length+1;
+    cells.forEach(function(c){owner[c]=pid;});
+    parcels.push({id:pid,block:blockId,cells:cells.length,cx:st.mx,cz:st.mz,front:front.length>=3,
+      f:f,p:p,minF:ef[0],maxF:ef[1],minP:ep[0],maxP:ep[1]});
+  }
+  function split(cells,depth,blockId){
+    var st=stats(cells),zone=clamp(Math.hypot(st.mx,st.mz)/R,0,1);
+    var eu=extent(cells,st.u),ev=extent(cells,st.v),long=eu[1]-eu[0],short=ev[1]-ev[0];
+    // deep block -> two back-to-back rows (cut along the long axis); long row -> one lot per frontage width
+    var ax=null,lo,hi;
+    if(depth<12&&short>opt.depth*2+1){ax=st.v;lo=ev[0];hi=ev[1];}
+    else if(depth<12&&long>opt.front(zone)*1.5&&cells.length>24){ax=st.u;lo=eu[0];hi=eu[1];}
+    if(!ax){leaf(cells,st,blockId);return;}
+    var cut=lerp(lo,hi,0.5+(rng()-0.5)*(ax===st.v?0.1:0.3)),A=[],B=[];
+    cells.forEach(function(c){(cx(c)*ax[0]+cz(c)*ax[1]<cut?A:B).push(c);});
+    if(A.length<8||B.length<8){leaf(cells,st,blockId);return;}
+    split(A,depth+1,blockId);split(B,depth+1,blockId);
+  }
+  blocks.forEach(function(cells,bi){split(cells,0,bi+1);});
+  function inParcel(pc,x,z){
+    var i=Math.round(x-org),j=Math.round(z-org);
+    return i>=0&&j>=0&&i<N&&j<N&&owner[j*N+i]===pc.id;
+  }
+  return{blocks:blocks.length,parcels:parcels,inParcel:inParcel};
+}
+
 /* ---- footprint bookkeeping while a recipe places buildings ---- */
 function Lots(){this.cs=10;this.map=new Map();}
 Lots.prototype.free=function(x,z,r){
@@ -3927,11 +4020,11 @@ function recipeTown(seed,o,valley){
     {type:'basin',amp:7+rng()*3,hills:5,water:0.6,palette:choosePalette(rng,o,['meadow','autumn','snow']),plaza:true,time:chooseTime(rng,o),fog:0.45}:
     {type:rng()<0.55?'plains':'hills',amp:1.6+rng()*1.4,hills:4+Math.floor(rng()*4),water:0.1,
      palette:choosePalette(rng,o,['meadow','autumn','meadow','desert']),plaza:true,time:chooseTime(rng,o)});
-  var R0=9,Rw=size*(valley?0.27:0.33),R1=Rw*0.55,R2=Rw*0.86;
+  var R0=9,Rw=size*(valley?0.27:0.33),R1=Rw*0.5,R2=Rw*0.78;
   // town floor: a valley gets a flat terrace; everywhere the water table drops below the town so no puddles
   var floorH=heightAt(0,0);
-  if(valley)forCellsNear(0,0,Rw+14,function(id,d,w){
-    sculptData[id]+=(floorH-heightAt(w.x,w.z))*smoothstep(Rw+14,Rw-2,d);});
+  forCellsNear(0,0,Rw+14,function(id,d,w){
+    sculptData[id]+=(floorH-heightAt(w.x,w.z))*smoothstep(Rw+14,Rw-2,d)*(valley?1:0.85);});
   var lowest=Infinity;
   for(var sa=0;sa<240;sa++){var ang=sa*2.39996,rr=Math.sqrt((sa+0.5)/240)*(Rw+6);
     lowest=Math.min(lowest,heightAt(Math.cos(ang)*rr,Math.sin(ang)*rr));}
@@ -3985,41 +4078,81 @@ function recipeTown(seed,o,valley){
   addObject('tower',{radius:2.1,height:11+rng()*4,roofType:'cone',flag:true,seed:seed%9973},0,0,0,1,{name:'鐘樓'});
   lots.add(0,0,4);count.tower++;
   for(var l=0;l<6;l++){var la=l/6*Math.PI*2;addObject('lamp',{},Math.cos(la)*(R0-2.5),Math.sin(la)*(R0-2.5),0,1);count.lamp++;}
-  // lots along every road, both sides, facing the street
+  // street lamps on main roads inside the walls (placed first so parcels keep clear of them)
   roads.forEach(function(rd){
-    var s=pathSamples(rd,1),hw=rd.w/2,i=Math.floor(rng()*4);
-    while(i<s.length-2){
-      var p=s[i],q=s[Math.min(s.length-1,i+2)],tx=q[0]-p[0],tz=q[1]-p[1],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;
-      var r=Math.hypot(p[0],p[1]),zone=r/Rw;
-      if(zone>1.02){i+=6;continue;}
-      [-1,1].forEach(function(side){
-        if(rng()>o.density*(zone<0.5?1.05:0.9))return;
-        var big=zone<0.45,ware=zone>0.7&&rng()<0.14;
-        var wid=ware?7+rng()*3:(big?5+rng()*2.4:4.2+rng()*2),dep=ware?5.5+rng()*2:(big?4.6+rng()*1.8:4+rng()*1.6);
-        var off=hw+dep/2+1.2+rng()*0.8,nx=-tz*side,nz=tx*side;
-        var x=p[0]+nx*off,z=p[1]+nz*off,fr=Math.max(wid,dep)*0.58;
-        if(!ok(x,z,fr,dep/2+0.6))return;
-        var rot=faceRot(-nx,-nz)+Math.round((rng()-0.5)*4);
-        if(ware){addObject('warehouse',{width:wid,depth:dep,height:3.2+rng()*1.6,
-          roofType:rng()<0.6?'gable':'flat',seed:Math.floor(rng()*1e5)},x,z,rot,1);count.warehouse++;}
-        else{
-          var floors=big?2+Math.floor(rng()*3):1+Math.floor(rng()*2);
-          if(valley)floors=Math.min(floors,2);
-          addObject('house',{width:wid,depth:dep,floors:floors,
-            roofType:big?pick(rng,['gable','hip','flat','gable']):pick(rng,['gable','gable','hip']),
-            roofHeight:1.3+rng()*1.5,litRatio:0.25+rng()*0.6,
-            wallColor:pick(rng,wallPool),roofColor:pick(rng,roofPool),chimney:rng()<0.6,
-            seed:Math.floor(rng()*1e5)},x,z,rot,1);count.house++;}
-        lots.add(x,z,fr);
-      });
-      i+=Math.round(5+rng()*3);
-    }
-    // street lamps on main roads inside the walls
-    if(rd.kind==='main')for(var k=8;k<s.length;k+=15){
+    if(rd.kind!=='main')return;
+    var s=pathSamples(rd,1),hw=rd.w/2;
+    for(var k=8;k<s.length;k+=15){
       var pp=s[k],r2=Math.hypot(pp[0],pp[1]);if(r2>Rw)break;
       var a0=s[Math.max(0,k-1)],a1=s[Math.min(s.length-1,k+1)],ax=a1[0]-a0[0],az=a1[1]-a0[1],al=Math.hypot(ax,az)||1;
       var sd=(k/15)%2?1:-1,lx=pp[0]-az/al*(hw+0.7)*sd,lz=pp[1]+ax/al*(hw+0.7)*sd;
       if(lots.free(lx,lz,0.4)){addObject('lamp',{height:3.4},lx,lz,0,1);lots.add(lx,lz,0.5);count.lamp++;}
+    }
+  });
+  // blocks -> parcels -> one building per street-facing parcel, gardens and courtyards behind
+  var blk=subdivideBlocks({R:Rw,R0:R0+2,wall:walls[0]||null,rng:rng,
+    depth:7.5,front:function(zone){return lerp(7,11,zone)/(0.6+o.density*0.55);}});
+  count.blocks=blk.blocks;count.parcels=blk.parcels.length;count.front=0;count.garden=0;
+  function at(F,P,pc){return[pc.f[0]*F+pc.p[0]*P,pc.f[1]*F+pc.p[1]*P];}
+  function fits(pc,cF,cP,w,d){
+    var pts=[[cF+d/2,cP-w/2],[cF+d/2,cP+w/2],[cF-d/2,cP-w/2],[cF-d/2,cP+w/2],[cF+d/2,cP],[cF,cP]];
+    return pts.every(function(q){var xz=at(q[0],q[1],pc);return blk.inParcel(pc,xz[0],xz[1]);});
+  }
+  function garden(pc){
+    count.garden++;
+    var n=pc.cells>90?2+Math.floor(rng()*2):1+(rng()<0.4?1:0);
+    for(var g=0;g<n;g++){
+      var F=lerp(pc.minF+1.5,pc.maxF-1.5,rng()),P=lerp(pc.minP+1.5,pc.maxP-1.5,rng()),xz=at(F,P,pc);
+      if(!blk.inParcel(pc,xz[0],xz[1])||!lots.free(xz[0],xz[1],1.4))continue;
+      var roll=rng();
+      if(roll<0.6)addObject(rng()<0.7?'tree':'pine',{height:3.4+rng()*2.4,seed:Math.floor(rng()*1e5)},xz[0],xz[1],0,0.8+rng()*0.3);
+      else if(roll<0.8)addObject('flower',{petalColor:pick(rng,['#e85d75','#f2b134','#9b7ede','#ffffff']),seed:Math.floor(rng()*1e5)},xz[0],xz[1],0,1);
+      else addObject(rng()<0.5?'crate':'barrel',{},xz[0],xz[1],Math.round(rng()*90),1);
+      lots.add(xz[0],xz[1],1.4);
+    }
+  }
+  blk.parcels.forEach(function(pc){
+    var zone=Math.hypot(pc.cx,pc.cz)/Rw,ef=pc.maxF-pc.minF,ep=pc.maxP-pc.minP;
+    if(!pc.front||ep<4.4||ef<4.4||rng()>o.density*1.2){garden(pc);return;}
+    var area=ef*ep,ware=zone>0.6&&area>120&&rng()<0.3,big=zone<0.45;
+    var w=clamp(ep-1.4,3.6,ware?12:9.5),d=clamp(Math.min(ef-1.2,ware?9:(big?7.5:6.2)),3.6,10);
+    // search: biggest footprint first, as close to the street as possible, sliding along the frontage
+    var cP0=(pc.minP+pc.maxP)/2,cF=null,cP=cP0,found=false;
+    for(var sc=0;sc<6&&!found;sc++){
+      var ww=w*Math.pow(0.88,sc),dd=d*Math.pow(0.9,sc);if(ww<3.4||dd<3.4)break;
+      for(var back=0;back<=4&&!found;back+=0.5)for(var sh=0;sh<5&&!found;sh++){
+        var off=[0,-1,1,-2,2][sh]*Math.max(0,(ep-ww)/4),tF=pc.maxF-0.6-dd/2-back;
+        if(fits(pc,tF,cP0+off,ww+0.5,dd+0.5)){found=true;cF=tF;cP=cP0+off;w=ww;d=dd;}
+      }
+    }
+    if(!found){garden(pc);return;}
+    var xz=at(cF,cP,pc),fr=Math.max(w,d)*0.5;
+    if(!lots.free(xz[0],xz[1],fr*0.8)){garden(pc);return;}
+    var rot=faceRot(pc.f[0],pc.f[1]);
+    if(ware){addObject('warehouse',{width:w,depth:d,height:3.2+rng()*1.6,roofType:rng()<0.6?'gable':'flat',
+      seed:Math.floor(rng()*1e5)},xz[0],xz[1],rot,1);count.warehouse++;}
+    else{
+      var floors=big?2+Math.floor(rng()*3):1+Math.floor(rng()*2);
+      if(valley)floors=Math.min(floors,2);
+      addObject('house',{width:w,depth:d,floors:floors,
+        roofType:big?pick(rng,['gable','hip','flat','gable']):pick(rng,['gable','gable','hip']),
+        roofHeight:1.3+rng()*1.5,litRatio:0.25+rng()*0.6,
+        wallColor:pick(rng,wallPool),roofColor:pick(rng,roofPool),chimney:rng()<0.6,
+        seed:Math.floor(rng()*1e5)},xz[0],xz[1],rot,1);count.house++;}
+    lots.add(xz[0],xz[1],fr);count.front++;
+    // backyard: whatever depth is left behind the building
+    var back=(cF-d/2)-pc.minF;
+    if(back>3.2&&rng()<0.75){
+      var bxz=at(pc.minF+back/2,cP+(rng()-0.5)*w*0.5,pc);
+      if(blk.inParcel(pc,bxz[0],bxz[1])&&lots.free(bxz[0],bxz[1],1.2)){
+        if(rng()<0.6)addObject('tree',{height:3+rng()*2,canopy:1.2+rng()*0.6,seed:Math.floor(rng()*1e5)},bxz[0],bxz[1],0,0.85);
+        else addObject(rng()<0.5?'crate':'barrel',{},bxz[0],bxz[1],Math.round(rng()*90),1);
+        lots.add(bxz[0],bxz[1],1.2);
+      }
+      var fxz=at(pc.minF+0.6,cP,pc);
+      if(rng()<0.45&&blk.inParcel(pc,fxz[0],fxz[1]))
+        addObject('fence',{length:Math.min(w,ep-1),height:0.9,style:pick(rng,['picket','rail'])},fxz[0],fxz[1],
+          Math.round(Math.atan2(-pc.p[1],pc.p[0])*180/Math.PI),1);
     }
   });
   // city wall: segments along the ring, gatehouses where avenues cross, towers at corners
@@ -4087,6 +4220,7 @@ function recipeTown(seed,o,valley){
   mapParams.scatter={tree:55,rock:22,crystal:0,flower:60};
   finishRecipe(valley?'valley':'town',seed,t0,
     (river?'河流 ✓（'+(valley?'穿過小鎮，道路自動架橋':'在城外流過')+'）\n':'')+
+    '街廓 '+count.blocks+' 個 → 地塊 '+count.parcels+' 塊（臨街建築 '+count.front+' · 庭院/綠地 '+count.garden+'）\n'+
     '建築 '+count.house+' 棟住宅 · '+count.warehouse+' 座倉庫 · '+count.tower+' 座塔'+
     (count.wall?'\n城牆 '+count.wall+' 段 · 城門 '+count.gate+' 座':'')+
     '\n道路 '+roads.length+' 條 · 路燈 '+count.lamp+' · 居民 '+count.people+(count.farm?' · 農田 '+count.farm+' 塊':''));
