@@ -887,6 +887,7 @@ function prism(w,d,h,color){
   var g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.computeVertexNormals();
+  g.userData.kit={key:'prism',make:function(){return prism(1,1,1,'#ffffff').geometry;},scale:[w,h,d]};
   return mesh(g,M(color,{flat:true,rough:0.9}),0,0,0);
 }
 function windowsOnWall(g,w,wallH,floors,depth,litRatio,rng,frontBack){
@@ -1695,6 +1696,140 @@ function applyQuality(){
   resize();
 }
 
+
+/* ---------------- kit instancing ----------------
+   Every primitive of every static object (box, cylinder, cone, sphere, polyhedron, gable prism) is drawn as an
+   instance of a shared unit geometry, scaled by its matrix; colour lives in instanceColor. One InstancedMesh per
+   (primitive shape, material class) serves the whole map, so draw calls stop growing with the object count.
+   Records keep their own params/transform, so selection, editing, undo and save are unchanged. */
+var kitEnabled=true,kitGroup=new THREE.Group();kitGroup.name='kit';scene.add(kitGroup);
+var kitBuckets=new Map(),kitDirty=new Set(),_km=new THREE.Matrix4(),KIT_HIDE=new THREE.Matrix4().makeScale(0,0,0);
+function kitShape(geo){
+  if(geo.userData.kit)return geo.userData.kit;
+  var p=geo.parameters,t=geo.type;if(!p)return null;
+  function q(v){return Math.round(v*1000)/1000;}
+  function ang(){return '|'+q(p.thetaStart||0)+'|'+q(p.thetaLength!=null?p.thetaLength:Math.PI*2);}
+  if(t==='BoxGeometry'&&p.widthSegments===1&&p.heightSegments===1&&p.depthSegments===1)
+    return{key:'box',make:function(){return new THREE.BoxGeometry(1,1,1);},scale:[p.width,p.height,p.depth]};
+  if(t==='ConeGeometry')
+    return{key:'cone|'+p.radialSegments+'|'+p.heightSegments+'|'+(p.openEnded?1:0)+ang(),
+      make:function(){return new THREE.ConeGeometry(1,1,p.radialSegments,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);},
+      scale:[p.radius,p.height,p.radius]};
+  if(t==='CylinderGeometry'){
+    var m=Math.max(p.radiusTop,p.radiusBottom)||1,a=Math.round(p.radiusTop/m*50)/50,b=Math.round(p.radiusBottom/m*50)/50;
+    return{key:'cyl|'+a+'|'+b+'|'+p.radialSegments+'|'+p.heightSegments+'|'+(p.openEnded?1:0)+ang(),
+      make:function(){return new THREE.CylinderGeometry(a,b,1,p.radialSegments,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);},
+      scale:[m,p.height,m]};
+  }
+  if(t==='SphereGeometry')
+    return{key:'sph|'+p.widthSegments+'|'+p.heightSegments+'|'+q(p.phiStart)+'|'+q(p.phiLength)+'|'+q(p.thetaStart)+'|'+q(p.thetaLength),
+      make:function(){return new THREE.SphereGeometry(1,p.widthSegments,p.heightSegments,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength);},
+      scale:[p.radius,p.radius,p.radius]};
+  if(/^(Icosahedron|Octahedron|Dodecahedron|Tetrahedron)Geometry$/.test(t))
+    return{key:t+'|'+p.detail,make:function(){return new THREE[t](1,p.detail);},scale:[p.radius,p.radius,p.radius]};
+  return null;
+}
+function kitMatKey(m){
+  return [m.roughness,m.metalness,m.flatShading?1:0,m.emissive?m.emissive.getHexString():'',
+    m.emissiveIntensity||0,m.transparent?m.opacity:1,m.side].join('|');
+}
+function kitBucket(shape,mat,cast){
+  var key=shape.key+'#'+kitMatKey(mat)+'#'+(cast?1:0),b=kitBuckets.get(key);
+  if(!b){
+    var km=new THREE.MeshStandardMaterial({color:0xffffff,roughness:mat.roughness,metalness:mat.metalness,flatShading:mat.flatShading,side:mat.side});
+    if(mat.emissive){km.emissive.copy(mat.emissive);km.emissiveIntensity=mat.emissiveIntensity;}
+    if(mat.transparent){km.transparent=true;km.opacity=mat.opacity;}
+    b={key:key,geo:shape.make(),mat:km,cast:cast,count:0,cap:0,im:null,owners:[]};
+    kitBuckets.set(key,b);
+  }
+  return b;
+}
+function kitGrow(b,need){
+  if(b.cap>=need)return;
+  var cap=Math.max(32,b.cap*2);while(cap<need)cap*=2;
+  var im=new THREE.InstancedMesh(b.geo,b.mat,cap);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.setColorAt(0,new THREE.Color(1,1,1));
+  if(b.im){
+    im.instanceMatrix.array.set(b.im.instanceMatrix.array.subarray(0,b.count*16));
+    im.instanceColor.array.set(b.im.instanceColor.array.subarray(0,b.count*3));
+    kitGroup.remove(b.im);b.im.dispose();
+  }
+  im.count=b.count;im.castShadow=b.cast;im.receiveShadow=true;im.frustumCulled=false;
+  im.userData.kit=b;im.name='kit_'+b.key.split('|')[0];
+  b.im=im;b.cap=cap;kitGroup.add(im);kitDirty.add(b);
+}
+/* pull every kit-shaped mesh out of a generated group. Static objects: the part keeps a fixed local matrix and
+   the rest is baked as before. Animated objects (live): the mesh stays in the rig, hidden, and the part follows
+   its matrixWorld every frame, so limbs still swing while drawing through the shared InstancedMesh. */
+function kitSplit(group,live){
+  group.updateMatrixWorld(true);
+  var parts=[],taken=[];
+  group.traverse(function(o){
+    if(!o.isMesh||o.isInstancedMesh||Array.isArray(o.material)||!o.visible)return;
+    var sh=kitShape(o.geometry);if(!sh)return;
+    var sm=new THREE.Matrix4().makeScale(sh.scale[0]||1e-4,sh.scale[1]||1e-4,sh.scale[2]||1e-4);
+    var pt={bucket:kitBucket(sh,o.material,o.castShadow),color:o.material.color.clone(),idx:-1};
+    if(live){pt.src=o;pt.s=sm;o.visible=false;}
+    else{pt.local=o.matrixWorld.clone().multiply(sm);taken.push(o);}
+    parts.push(pt);
+  });
+  if(live)return{parts:parts,rest:group};
+  taken.forEach(function(o){o.parent.remove(o);o.geometry.dispose();});
+  return{parts:parts,rest:bakeStatic(group)};
+}
+function kitWorld(rec,pt,out){
+  return pt.src?out.multiplyMatrices(pt.src.matrixWorld,pt.s):out.multiplyMatrices(rec.group.matrix,pt.local);
+}
+function kitAttach(rec,parts){
+  rec.kit=parts;
+  parts.forEach(function(pt){
+    var b=pt.bucket;kitGrow(b,b.count+1);
+    pt.idx=b.count;b.owners[pt.idx]={rec:rec,pt:pt};b.count++;b.im.count=b.count;
+    b.im.setColorAt(pt.idx,pt.color);kitDirty.add(b);
+  });
+}
+function kitPlace(rec){
+  if(!rec.kit)return;
+  rec.group.updateMatrix();
+  if(rec.anim)rec.group.updateMatrixWorld(true);
+  var vis=rec.group.visible;
+  rec.kit.forEach(function(pt){
+    if(vis)kitWorld(rec,pt,_km);else _km.copy(KIT_HIDE);
+    pt.bucket.im.setMatrixAt(pt.idx,_km);kitDirty.add(pt.bucket);
+  });
+}
+function kitDetach(rec){
+  if(!rec.kit)return;
+  rec.kit.forEach(function(pt){
+    var b=pt.bucket,last=b.count-1,arr=b.im.instanceMatrix.array,col=b.im.instanceColor.array;
+    if(pt.idx!==last){ // swap-remove: the last instance moves into the freed slot
+      var mover=b.owners[last];
+      arr.copyWithin(pt.idx*16,last*16,last*16+16);col.copyWithin(pt.idx*3,last*3,last*3+3);
+      mover.pt.idx=pt.idx;b.owners[pt.idx]=mover;
+    }
+    b.owners.length=last;b.count=last;b.im.count=last;kitDirty.add(b);
+  });
+  rec.kit=null;
+}
+function kitFlush(){
+  kitDirty.forEach(function(b){
+    b.im.instanceMatrix.needsUpdate=true;
+    if(b.im.instanceColor)b.im.instanceColor.needsUpdate=true;
+    b.im.boundingSphere=null;b.im.boundingBox=null;
+  });
+  kitDirty.clear();
+}
+function setKitEnabled(v){
+  kitEnabled=v;
+  objects.forEach(function(rec){if(rec.type!=='imported')rebuildObject(rec);});
+  kitFlush();
+}
+function kitStats(){
+  var meshes=0,inst=0;kitBuckets.forEach(function(b){if(b.count){meshes++;inst+=b.count;}});
+  return{meshes:meshes,instances:inst};
+}
+
 /* ---------------- objects ---------------- */
 var objects=new Map(),nextId=1,selectedId=null;
 var objectsGroup=new THREE.Group();scene.add(objectsGroup);
@@ -1716,8 +1851,12 @@ function addObject(type,params,x,z,rotDeg,scale,extra){
 function rebuildObject(rec){
   disposeGroup(rec.group);
   while(rec.group.children.length)rec.group.remove(rec.group.children[0]);
+  kitDetach(rec);
   var built=GENERATORS[rec.type](rec.params);
-  rec.group.add(built.anim||rec.type==='imported'?built.group:bakeStatic(built.group));
+  if(rec.type==='imported'||(built.anim&&!kitEnabled))rec.group.add(built.group);
+  else if(built.anim){var lv=kitSplit(built.group,true);rec.group.add(lv.rest);kitAttach(rec,lv.parts);}
+  else if(kitEnabled){var sp=kitSplit(built.group);rec.group.add(sp.rest);kitAttach(rec,sp.parts);}
+  else rec.group.add(bakeStatic(built.group));
   rec.footprint=built.footprint;rec.anim=built.anim||null;
   rec.group.traverse(function(o){o.userData.oid=rec.id;});
   placeGroup(rec);
@@ -1732,6 +1871,7 @@ function placeGroup(rec){
   rec.group.rotation.y=rec.rot*Math.PI/180;
   rec.group.scale.setScalar(rec.scale);
   rec.group.visible=recVisible(rec);
+  kitPlace(rec);
 }
 function applyLayers(){
   objects.forEach(placeGroup);
@@ -1739,7 +1879,7 @@ function applyLayers(){
   updateSelRing();
 }
 function removeObject(rec){
-  objectsGroup.remove(rec.group);disposeGroup(rec.group);objects.delete(rec.id);
+  kitDetach(rec);objectsGroup.remove(rec.group);disposeGroup(rec.group);objects.delete(rec.id);
   if(selectedId===rec.id)select(null);
 }
 function clearObjects(){Array.from(objects.values()).forEach(removeObject);select(null);}
@@ -2024,6 +2164,8 @@ function renderMapTab(){
   el.appendChild(buildControl(S('quality','品質檔位',[['high','高（像素比 2 + 陰影 2048）'],['medium','中（像素比 1.5 + 陰影 1024）'],['low','低（像素比 1 + 關陰影）']],mapParams.quality||'high'),
     function(){return mapParams.quality||'high';},
     function(v){mapParams.quality=v;applyQuality();},recordHistory));
+  el.appendChild(buildControl(T('instancing','合批渲染（零件 InstancedMesh）',kitEnabled),
+    function(){return kitEnabled;},function(v){setKitEnabled(v);toast(v?'已開啟合批渲染':'已關閉合批渲染（每個物件各自繪製）');}));
   var perf=document.createElement('p');perf.className='gate-result';perf.id='perfPanel';perf.textContent='效能：—';
   el.appendChild(perf);
   var hStyle=document.createElement('h3');hStyle.textContent='全場景風格預設（色票＋形體）';el.appendChild(hStyle);
@@ -2549,9 +2691,11 @@ function castAt(e){
 }
 function pickObject(e){
   castAt(e);
-  var hits=raycaster.intersectObjects(objectsGroup.children,true);
+  kitFlush();
+  var hits=raycaster.intersectObjects(objectsGroup.children.concat(kitGroup.children),true);
   for(var i=0;i<hits.length;i++){
-    var oid=hits[i].object.userData.oid;
+    var oid=hits[i].object.userData.oid,kb=hits[i].object.userData.kit;
+    if(!oid&&kb&&hits[i].instanceId!=null){var ow=kb.owners[hits[i].instanceId];oid=ow&&ow.rec.id;}
     if(oid){var rec=objects.get(oid);if(rec&&recVisible(rec))return rec;}
   }
   return null;
@@ -3214,7 +3358,8 @@ function exportGLB(){
   var roots=[],scopeName;
   var recs=selectedRecs();
   if(recs.length){roots=recs.map(function(r){return r.group;});scopeName='已選 '+recs.length+' 個物件';}
-  else{roots=[terrainMesh,waterMesh,scatterGroup,objectsGroup].filter(Boolean);scopeName='全場景';}
+  else{roots=[terrainMesh,waterMesh,scatterGroup,objectsGroup,kitGroup,roadsGroup].filter(Boolean);scopeName='全場景';}
+  kitFlush();
   var binParts=[],binLen=0,bufferViews=[],accessors=[],materials=[],matIndex={},meshes=[],nodes=[];
   function pushBin(arr){
     var bytes=new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength);
@@ -3229,10 +3374,10 @@ function exportGLB(){
     if(minMax){acc.min=minMax[0];acc.max=minMax[1];}
     accessors.push(acc);return accessors.length-1;
   }
-  function materialFor(mat,vertexColors){
-    var key=mat.uuid+'|'+(vertexColors?1:0);
+  function materialFor(mat,vertexColors,tint){
+    var key=mat.uuid+'|'+(vertexColors?1:0)+'|'+(tint?tint.getHexString():'');
     if(matIndex[key]!=null)return matIndex[key];
-    var c=mat.color||new THREE.Color(1,1,1);
+    var c=tint||mat.color||new THREE.Color(1,1,1);
     var m={pbrMetallicRoughness:{
         baseColorFactor:[c.r,c.g,c.b,mat.opacity!=null?mat.opacity:1],
         metallicFactor:mat.metalness||0,roughnessFactor:mat.roughness!=null?mat.roughness:0.85}};
@@ -3246,7 +3391,7 @@ function exportGLB(){
     return matIndex[key];
   }
   var v=new THREE.Vector3(),nm=new THREE.Matrix3();
-  function addMesh(geo,mat,matrix,name){
+  function addMesh(geo,mat,matrix,name,tint){
     var posAttr=geo.attributes.position;if(!posAttr)return;
     var count=posAttr.count;
     var positions=new Float32Array(count*3),normals=new Float32Array(count*3);
@@ -3275,10 +3420,15 @@ function exportGLB(){
       }
       attrs.COLOR_0=addAccessor(colors,5126,'VEC3');
     }
-    var prim={attributes:attrs,indices:addAccessor(idx,5125,'SCALAR'),material:materialFor(mat,vertexColors)};
+    var prim={attributes:attrs,indices:addAccessor(idx,5125,'SCALAR'),material:materialFor(mat,vertexColors,tint)};
     meshes.push({name:name||'mesh',primitives:[prim]});
     nodes.push({name:name||'mesh',mesh:meshes.length-1});
   }
+  if(recs.length)recs.forEach(function(rec){
+    (rec.kit||[]).forEach(function(pt){
+      addMesh(pt.bucket.geo,pt.bucket.mat,kitWorld(rec,pt,new THREE.Matrix4()),rec.type+'_'+rec.id,pt.color);
+    });
+  });
   roots.forEach(function(root){
     root.traverse(function(o){
       if(!o.isMesh||!o.geometry)return;
@@ -3289,10 +3439,13 @@ function exportGLB(){
       var name=rec?(rec.type+'_'+rec.id):(o.name||'mesh');
       var mats=Array.isArray(o.material)?o.material:[o.material];
       if(o.isInstancedMesh){
-        var im=new THREE.Matrix4();
+        var im=new THREE.Matrix4(),tint=new THREE.Color(),kb=o.userData.kit;
         for(var i=0;i<o.count;i++){
           o.getMatrixAt(i,im);
-          addMesh(o.geometry,mats[0],new THREE.Matrix4().multiplyMatrices(o.matrixWorld,im),name+'_inst'+i);
+          if(Math.abs(im.determinant())<1e-12)continue; // hidden kit instance
+          if(o.instanceColor)o.getColorAt(i,tint);
+          var iname=kb&&kb.owners[i]?kb.owners[i].rec.type+'_'+kb.owners[i].rec.id:name+'_inst'+i;
+          addMesh(o.geometry,mats[0],new THREE.Matrix4().multiplyMatrices(o.matrixWorld,im),iname,o.instanceColor?tint.clone():null);
         }
       }else{
         addMesh(o.geometry,mats[0],o.matrixWorld,name);
@@ -3530,7 +3683,8 @@ function updateStats(){
   var perf=$('perfPanel');
   if(perf)perf.textContent='效能：'+Math.round(fpsEMA)+' FPS · 三角面 '+tris.toLocaleString()+
     ' · 繪製呼叫 '+renderer.info.render.calls+' · 物件 '+objects.size+' · 散佈 '+scatterCount+
-    ' · 品質 '+(mapParams.quality||'high')+' · 像素比 '+renderer.getPixelRatio().toFixed(2);
+    ' · 品質 '+(mapParams.quality||'high')+' · 像素比 '+renderer.getPixelRatio().toFixed(2)+
+    (kitEnabled?' · 合批 '+kitStats().meshes+' 個 InstancedMesh／'+kitStats().instances.toLocaleString()+' 個零件':' · 合批關閉');
 }
 function resize(){
   var w=viewport.clientWidth,h=viewport.clientHeight;
@@ -3580,10 +3734,12 @@ function animate(){
         a.body.position.y=Math.sin(lt*1.6)*0.012;
       }
     });
+    objects.forEach(function(rec){if(rec.anim&&rec.kit&&rec.group.visible)kitPlace(rec);});
     if(waterMesh)waterMesh.position.y=mapParams.waterLevel+Math.sin(t*0.9)*0.03;
     if(crystalScatterMat)crystalScatterMat.emissiveIntensity=0.5+Math.sin(t*2.1)*0.18;
     if(selRing.visible)selRing.material.opacity=0.75+Math.sin(t*4)*0.25;
   }
+  kitFlush();
   renderer.render(scene,camera);
   if(t-lastStats>0.5){lastStats=t;updateStats();drawMinimap();}
 }
@@ -3739,6 +3895,7 @@ function buildRoads(){
     var kind=ROAD_KINDS[rd.kind]||ROAD_KINDS.street,hw=rd.w/2;
     var s=pathSamples(rd,1);if(s.length<2)return;
     var base=new THREE.Color(kind.color),edge=new THREE.Color(kind.edge);
+    var lift=rd.kind==='main'?0.06:0; // avenues sit on top where they cross streets: no z-fighting
     var pos=[],cols=[],idx=[];
     for(var i=0;i<s.length;i++){
       var a=s[Math.max(0,i-1)],b=s[Math.min(s.length-1,i+1)];
@@ -3747,7 +3904,10 @@ function buildRoads(){
       var bridge=heightAt(cx,cz)<wl+0.15&&rd.kind!=='trail';
       for(var c=0;c<=C;c++){
         var off=lerp(-hw,hw,c/C),x=cx+nx*off,z=cz+nz*off;
-        var y=Math.max(heightAt(x,z)+0.07,wl+(bridge?0.5:0.12));
+        // the terrain mesh interpolates linearly between ~0.85 m vertices, so it can sit above the analytic
+        // height on convex ground: take the max of a small neighbourhood to keep the road on top
+        var gh=Math.max(heightAt(x,z),heightAt(x+0.6,z),heightAt(x-0.6,z),heightAt(x,z+0.6),heightAt(x,z-0.6));
+        var y=Math.max(gh+0.09+lift,wl+(bridge?0.5:0.12)+lift);
         pos.push(x,y,z);
         if(bridge)col.copy(wood).offsetHSL(0,0,(c%2?0.04:-0.02));
         else{col.copy(c===0||c===C?edge:base);
