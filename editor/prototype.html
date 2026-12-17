@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
-<title>Three.js 地圖編輯器原型</title>
+<title>世界畫筆 — 造物主村莊模擬 + Three.js 地圖編輯器</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -86,28 +86,6 @@
     font-size:14px; font-weight:700; padding:13px 6px; cursor:pointer; border-bottom:2px solid transparent; min-height:48px; }
   .tab-btn.active{ color:var(--panel-ink); border-bottom-color:var(--accent); }
   .tab-page{ padding:14px 14px 4px; }
-  .recipe-grid{ display:flex; flex-direction:column; gap:7px; margin:0 0 8px; }
-  .recipe-card{ appearance:none; border:1px solid var(--panel-line); background:var(--panel2); color:var(--panel-ink);
-    border-radius:12px; padding:10px 12px; font:inherit; text-align:left; cursor:pointer;
-    display:grid; grid-template-columns:24px 1fr; gap:2px 10px; align-items:start; }
-  .recipe-card svg{ width:22px; height:22px; grid-row:span 2; color:var(--accent); margin-top:2px; }
-  .recipe-card:hover{ border-color:#3d4c5c; }
-  .recipe-card.active{ border-color:var(--accent); background:#17352c; }
-  .rc-title{ font-size:14px; font-weight:900; }
-  .rc-desc{ font-size:12px; line-height:1.55; color:var(--panel-muted); }
-  .world-prompt{width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:14px;padding:8px 10px;
-  border-radius:8px;border:1px solid var(--panel-line);background:rgba(255,255,255,.05);color:var(--panel-ink);margin-bottom:8px}
-.prompt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.prompt-chip{font:inherit;font-size:12px;padding:4px 9px;border-radius:999px;border:1px solid var(--panel-line);
-  background:transparent;color:inherit;cursor:pointer;opacity:.85}
-.prompt-chip:hover{opacity:1;border-color:var(--accent)}
-.claude-cfg{margin:6px 0 10px;font-size:13px;color:var(--panel-ink)}
-.claude-cfg summary{cursor:pointer;opacity:.85;padding:4px 0}
-.claude-cfg input[type=password],.claude-cfg select{width:100%;box-sizing:border-box;margin:4px 0 8px}
-.claude-cfg input[type=password]{font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--panel-line);background:rgba(255,255,255,.05);color:var(--panel-ink)}
-.pbtn.surprise{ width:100%; justify-content:center; border-color:var(--accent); color:#c9f5e6;
-    background:linear-gradient(135deg,#17352c,#1f262f); }
-  .pbtn.surprise svg{ color:var(--accent); }
   .ctl{ margin:0 0 13px; }
   .ctl label{ display:flex; justify-content:space-between; align-items:baseline; font-size:13px; font-weight:500; color:#cfdae3; margin-bottom:5px; }
   .ctl label .val{ font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; color:var(--accent); font-weight:600; }
@@ -156,6 +134,91 @@
   .obj-item .row-btns{ display:flex; gap:4px; flex:none; }
   .obj-item .row-btns span{ border:1px solid var(--panel-line); border-radius:7px; padding:3px 7px; font-size:12px; }
   .obj-item .row-btns span.off{ opacity:.38; }
+
+  /* ---------- mode switch & game mode ---------- */
+  .mode-switch{ display:inline-flex; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:3px; gap:3px; }
+  .mode-switch button{ appearance:none; border:0; background:transparent; color:var(--muted); font:inherit;
+    font-size:14px; font-weight:900; padding:8px 16px; border-radius:9px; cursor:pointer; min-height:40px; }
+  .mode-switch button.active{ background:var(--accent); color:var(--accent-ink); }
+  body.game-mode .intro p, body.game-mode .intro .nav-btn{ display:none; }
+  body.game-mode .editor{ grid-template-columns:minmax(0,1fr); grid-template-areas:"view"; height:min(88vh,920px); }
+  body.game-mode #palettePanel, body.game-mode #inspectorPanel{ display:none; }
+  body.game-mode .toolbar, body.game-mode #stats, body.game-mode #hint, body.game-mode #placingTag{ display:none !important; }
+  body.game-mode #minimap{ top:66px; }
+  body.game-mode #coords{ top:202px; }
+  #gameHud, #gameBrushBar, #gameBanner, #gameSettings{ display:none; }
+  body.game-mode #gameHud{ display:flex; }
+  body.game-mode #gameBrushBar{ display:flex; }
+  #gameHud{ position:absolute; top:0; left:0; right:0; z-index:7; flex-wrap:wrap; align-items:center;
+    gap:6px 14px; padding:9px 12px; color:#eef6f1; font-size:13.5px; font-weight:700;
+    background:linear-gradient(180deg,rgba(10,18,16,.88),rgba(10,18,16,.55) 78%,transparent); pointer-events:none; }
+  #gameHud .res{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+  #gameHud .res b{ font-family:"JetBrains Mono",ui-monospace,monospace; font-size:15px; }
+  #gameHud .res .lab{ color:#a9c4b6; font-size:12px; font-weight:700; }
+  #hudFaith.flash{ color:#ffb4a2; }
+  #hudQuest{ color:#ffe9b8; }
+  #seasonWrap{ display:inline-flex; align-items:center; gap:7px; }
+  #seasonBar{ width:64px; height:7px; border-radius:99px; background:rgba(255,255,255,.22); overflow:hidden; display:inline-block; }
+  #seasonFill{ display:block; height:100%; width:0; background:#ffd35c; border-radius:99px; }
+  .hud-btns{ margin-left:auto; display:inline-flex; gap:5px; pointer-events:auto; }
+  .hud-btn{ appearance:none; border:1px solid rgba(255,255,255,.28); background:rgba(18,28,24,.82); color:#eef6f1;
+    font:inherit; font-size:12.5px; font-weight:800; border-radius:9px; padding:6px 10px; cursor:pointer; min-height:36px; }
+  .hud-btn:hover{ border-color:var(--accent); }
+  .hud-btn.active{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  #gameBanner{ position:absolute; top:54px; left:50%; transform:translateX(-50%); z-index:8; max-width:min(640px,92%);
+    text-align:center; padding:10px 18px; border-radius:12px; font-weight:900; font-size:15px; line-height:1.5;
+    background:rgba(74,31,24,.92); color:#ffe2d6; border:1px solid #e07856; }
+  #gameBanner.good{ background:rgba(18,52,40,.92); color:#c9f5e6; border-color:var(--accent); }
+  body.game-mode #gameBanner.show{ display:block; }
+  #gameSettings{ position:absolute; top:52px; right:10px; z-index:9; width:min(300px,calc(100% - 20px));
+    background:rgba(16,24,21,.96); border:1px solid var(--panel-line); border-radius:14px; padding:14px;
+    color:var(--panel-ink); box-shadow:0 14px 40px rgba(0,0,0,.45); }
+  body.game-mode #gameSettings.show{ display:block; }
+  #gameSettings h4{ margin:0 0 10px; font-size:15px; font-weight:900; }
+  #gameSettings .set-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; font-size:13.5px; font-weight:700; }
+  #gameSettings .set-btns{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  #gameSettings .set-btns .hud-btn{ flex:1; }
+  #gameSettings .set-note{ font-size:12px; color:var(--panel-muted); line-height:1.6; margin:8px 0 0; }
+  #gameBrushBar{ position:absolute; left:50%; transform:translateX(-50%); bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    z-index:7; flex-wrap:wrap; justify-content:center; align-items:stretch; gap:5px; width:max-content; max-width:calc(100% - 16px);
+    background:rgba(14,22,19,.9); border:1px solid var(--panel-line); border-radius:14px; padding:6px; backdrop-filter:blur(6px); }
+  .gbrush{ appearance:none; border:1px solid var(--panel-line); background:var(--panel2); color:var(--panel-ink);
+    font:inherit; font-size:13px; font-weight:800; border-radius:10px; padding:6px 9px 5px; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:1px; min-height:48px; min-width:56px; }
+  .gbrush svg{ width:19px; height:19px; }
+  .gbrush small{ font-size:10.5px; color:#ffd35c; font-weight:700; font-family:"JetBrains Mono",ui-monospace,monospace; }
+  .gbrush.active{ border-color:var(--accent); background:#17352c; color:#c9f5e6; }
+  .gbrush.cant{ opacity:.42; }
+  .gbrush:hover{ border-color:#3d4c5c; }
+  .gbrush-radius{ display:flex; flex-direction:column; justify-content:center; gap:2px; padding:2px 8px; color:#a9c4b6; font-size:11px; font-weight:700; }
+  .gbrush-radius input[type=range]{ width:92px; accent-color:var(--accent); height:26px; margin:0; cursor:pointer; }
+  .game-overlay{ position:absolute; inset:0; z-index:10; display:none; align-items:center; justify-content:center;
+    padding:18px; overflow-y:auto; background:radial-gradient(ellipse at 50% 38%,rgba(14,42,34,.55),rgba(8,16,14,.86) 78%); }
+  .game-card{ margin:auto; }
+  body.game-mode .game-overlay.show{ display:flex; }
+  .game-card{ max-width:520px; width:100%; text-align:center; color:#eef6f1; background:rgba(15,26,22,.9);
+    border:1px solid rgba(45,212,168,.4); border-radius:20px; padding:30px 28px 26px; box-shadow:0 24px 60px rgba(0,0,0,.5); }
+  .game-card h2{ font-size:clamp(34px,7vw,52px); margin:0 0 6px; font-weight:900; letter-spacing:.14em; }
+  .game-card h2 .brush-word{ color:#2dd4a8; }
+  .game-card .sub{ color:#a9c4b6; font-size:13px; letter-spacing:.3em; margin:0 0 18px; font-weight:700; }
+  .game-card .how{ text-align:left; margin:0 auto 20px; max-width:420px; font-size:14.5px; line-height:1.9; color:#d8e8de; }
+  .game-card .how b{ color:#ffd35c; }
+  .diff-row{ display:flex; gap:8px; justify-content:center; margin:0 0 14px; flex-wrap:wrap; }
+  .diff-btn{ appearance:none; border:1px solid rgba(255,255,255,.3); background:transparent; color:#d8e8de;
+    font:inherit; font-size:14px; font-weight:800; border-radius:11px; padding:10px 20px; cursor:pointer; min-height:44px; }
+  .diff-btn.active{ background:#2dd4a8; color:#06231a; border-color:#2dd4a8; }
+  .sandbox-row{ display:flex; align-items:center; justify-content:center; gap:9px; font-size:13.5px; font-weight:700; color:#c9dcd2; margin:0 0 18px; cursor:pointer; }
+  .start-btn{ appearance:none; border:0; background:#2dd4a8; color:#06231a; font:inherit; font-size:18px; font-weight:900;
+    border-radius:14px; padding:14px 44px; cursor:pointer; min-height:54px; letter-spacing:.08em; }
+  .start-btn:hover{ background:#4fe3ba; }
+  .game-card .ghost-btn{ appearance:none; border:1px solid rgba(255,255,255,.3); background:transparent; color:#d8e8de;
+    font:inherit; font-size:14px; font-weight:800; border-radius:12px; padding:12px 22px; cursor:pointer; min-height:48px; margin-left:8px; }
+  .end-stats{ display:flex; justify-content:center; gap:22px; flex-wrap:wrap; margin:6px 0 20px; }
+  .end-stats div{ text-align:center; }
+  .end-stats .v{ font-size:26px; font-weight:900; font-family:"JetBrains Mono",ui-monospace,monospace; }
+  .end-stats .k{ font-size:12px; color:#a9c4b6; font-weight:700; margin-top:2px; }
+  .end-stars{ font-size:34px; color:#ffd35c; letter-spacing:.2em; margin:0 0 8px; }
+  .game-card .fine{ font-size:12px; color:#8fa89b; line-height:1.7; margin:16px 0 0; }
 
   /* ---------- article sections ---------- */
   section.doc{ max-width:980px; margin:56px auto 0; }
@@ -219,6 +282,23 @@
     .tool-btn{ padding:6px 6px; font-size:12px; min-height:36px; }
     .tool-sep{ margin:4px 0; }
     #placingTag{ max-width:92%; text-align:center; top:auto; bottom:54px; }
+    body.game-mode .editor{ height:auto; }
+    body.game-mode #viewport{ height:72vh; min-height:540px; }
+    body.game-mode #minimap{ top:auto; bottom:132px; }
+    body.game-mode #coords{ top:auto; bottom:226px; }
+    #gameHud{ font-size:12px; gap:4px 10px; padding:8px 10px; }
+    #gameHud .res b{ font-size:13.5px; }
+    #hudQuest{ order:5; flex-basis:100%; }
+    #seasonBar{ width:44px; }
+    .gbrush{ min-width:45px; font-size:11.5px; padding:3px 4px; min-height:44px; gap:0; }
+    .gbrush svg{ width:15px; height:15px; }
+    .gbrush small{ font-size:9.5px; }
+    #gameBrushBar{ gap:4px; padding:5px; }
+    .gbrush-radius{ padding:0 4px; font-size:10px; }
+    .gbrush-radius input[type=range]{ width:56px; height:22px; }
+    #gameBanner{ top:152px; bottom:auto; font-size:13.5px; }
+    .game-card{ padding:22px 18px 20px; }
+    .game-card .ghost-btn{ margin:10px 0 0; }
     pre.code{ white-space:pre-wrap; word-break:break-word; }
     .table-scroll{ overflow:visible; }
     table{ min-width:0; }
@@ -237,13 +317,18 @@
 
   <div class="intro">
     <div>
-      <h1><span class="yes">有辦法。</span>這頁就是能直接操作的地圖編輯器原型</h1>
-      <p>左邊選建築、花草、人物、載具、道具點地形放下去，或拿筆刷直接拖曳塗出森林、花草與岩石，也能隆起、凹陷、平整地形、繪製地表顏色；右邊用滑桿即時改變每個 model 的形體、顏色與姿勢，還能一鍵套用中世紀／科幻／賽博／粉彩風格。地形樣貌有平原、丘陵、高山、峽谷、島嶼、火山、盆地、高原階地、沙丘九種，可一鍵切換或隨機產生。下方有下載方式、做法說明與一份可直接交給 Claude 的完整開發規格書。</p>
+      <h1><span class="yes">世界畫筆</span>：拿筆刷造世界，村民自己活起來</h1>
+      <p>這頁有兩個模式，共用同一張地圖。<strong>遊戲模式</strong>是造物主村莊模擬：你用隆起、森林、降雨、村莊等筆刷改造荒蕪島嶼，村民會自己找食物、找水、回家休息，幸福會產出信仰供你繼續下筆，還要應付四季與野火、洪水、乾旱，完成七道任務。<strong>編輯器模式</strong>是原本的 Three.js 地圖編輯器：選建築、花草、人物、載具、道具點地形放下去，或拿筆刷拖曳塗出森林與岩石、雕刻九種地形樣貌，右邊滑桿即時改變每個 model 的形體、顏色與姿勢。下方有遊戲玩法、下載方式、做法說明與可交給 Claude 的完整開發規格書。</p>
     </div>
     <div class="intro-actions">
-      <a class="btn" href="#download">如何下載專案</a>
-      <a class="btn" href="#how">怎麼做</a>
-      <a class="btn primary" href="#spec">開發規格書</a>
+      <div class="mode-switch" role="tablist" aria-label="模式切換">
+        <button type="button" id="modeGameBtn" class="active">遊戲模式</button>
+        <button type="button" id="modeEditorBtn">編輯器模式</button>
+      </div>
+      <a class="btn nav-btn" href="#game">遊戲玩法</a>
+      <a class="btn nav-btn" href="#download">如何下載專案</a>
+      <a class="btn nav-btn" href="#how">怎麼做</a>
+      <a class="btn primary nav-btn" href="#spec">開發規格書</a>
     </div>
   </div>
 
@@ -269,7 +354,6 @@
         <button class="pbtn" id="btnImport" type="button">匯入 map.json（v1 / v2）…</button>
         <input type="file" id="fileImport" accept="application/json,.json" hidden>
         <button class="pbtn" id="btnExportGlb" type="button">匯出 GLB（選中優先，否則全場景）</button>
-        <button class="pbtn" id="btnExportGlbInst" type="button">匯出 GLB（GPU 實例化，引擎用）</button>
         <button class="pbtn" id="btnImportGlb" type="button">匯入外部 GLB 當靜態物件…</button>
         <input type="file" id="fileGlb" accept=".glb,model/gltf-binary" hidden>
       </div>
@@ -299,23 +383,124 @@
       <div class="hud" id="hint">拖曳旋轉視角 · 滾輪縮放 · 右鍵拖曳或 WASD 平移<br>筆刷模式：左鍵拖曳塗抹花草岩石、雕刻地形或繪製地表</div>
       <div id="boxSelect"></div>
       <div id="errBox" role="alert"></div>
+
+      <!-- ===== 世界畫筆 game UI ===== -->
+      <div id="gameHud" aria-label="遊戲狀態">
+        <span class="res" id="hudFaith" title="信仰：村民幸福產出，筆刷消耗"><span class="lab">信仰</span><b id="hudFaithVal">—</b></span>
+        <span class="res" title="人口 / 上限（上限 = 小屋數 × 3）"><span class="lab">人口</span><b id="hudPopVal">—</b></span>
+        <span class="res" title="平均幸福：需求滿足 + 綠意"><span class="lab">幸福</span><b id="hudHappyVal">—</b></span>
+        <span class="res" id="seasonWrap"><span class="lab">季節</span><b id="hudSeasonVal">春</b><span id="seasonBar"><span id="seasonFill"></span></span><span id="hudSeasonCd"></span></span>
+        <span class="res" id="hudQuest">任務：—</span>
+        <span class="hud-btns">
+          <button class="hud-btn" id="btnPause" type="button" title="暫停 / 繼續（空白鍵）">暫停</button>
+          <button class="hud-btn" id="btnSpeed" type="button" title="遊戲速度">1x</button>
+          <button class="hud-btn" id="btnMute" type="button" title="提示音開關">音效</button>
+          <button class="hud-btn" id="btnGameSettings" type="button">設定</button>
+          <button class="hud-btn" id="btnToEditor" type="button">編輯器</button>
+        </span>
+      </div>
+      <div id="gameBanner" role="alert"></div>
+      <div id="gameSettings" aria-label="遊戲設定">
+        <h4>遊戲設定</h4>
+        <div class="set-row"><span>沙盒模式（信仰無限、無勝負）</span>
+          <span class="switch"><input type="checkbox" id="chkSandbox" aria-label="沙盒模式"></span></div>
+        <div class="set-row"><span>提示音</span>
+          <span class="switch"><input type="checkbox" id="chkSound" checked aria-label="提示音"></span></div>
+        <div class="set-row"><span>災害測試（3 秒預警）</span></div>
+        <div class="set-btns">
+          <button class="hud-btn" id="btnTestFire" type="button">野火</button>
+          <button class="hud-btn" id="btnTestFlood" type="button">洪水</button>
+          <button class="hud-btn" id="btnTestDrought" type="button">乾旱</button>
+        </div>
+        <div class="set-btns">
+          <button class="hud-btn" id="btnGameExport" type="button">匯出 map.json</button>
+          <button class="hud-btn" id="btnGameRestart" type="button">重新開始</button>
+        </div>
+        <p class="set-note">遊戲與編輯器共用同一張地圖：切到編輯器改地形、放建築，回來村民會接著生活（編輯期間時間凍結）。匯出的 map.json 含地圖與村民位置，遊戲進度（信仰、任務）只附在檔案裡供參考，匯入時還原地圖本身。</p>
+      </div>
+      <div id="gameBrushBar" role="toolbar" aria-label="造物主筆刷"></div>
+      <div class="game-overlay" id="startOverlay">
+        <div class="game-card">
+          <h2>世界<span class="brush-word">畫筆</span></h2>
+          <p class="sub">WORLD PAINTER</p>
+          <div class="how">
+            你是造物主，5 位村民在一座荒蕪島嶼上等你下筆。<br>
+            用筆刷<b>隆起山丘、種出森林、降下雨水、蓋起小屋</b>，村民幸福就會產出<b>信仰</b>，信仰是每一筆的代價。<br>
+            撐過四季與災害，完成七道任務，讓村莊繁榮起來。
+          </div>
+          <div class="diff-row" role="group" aria-label="難度">
+            <button class="diff-btn" id="diffEasy" type="button">悠閒</button>
+            <button class="diff-btn active" id="diffNormal" type="button">標準</button>
+          </div>
+          <label class="sandbox-row"><span class="switch"><input type="checkbox" id="chkSandboxStart"></span>沙盒模式（信仰無限、無勝負，自由造世界）</label>
+          <div>
+            <button class="start-btn" id="btnStartGame" type="button">開始遊戲</button>
+            <button class="ghost-btn" id="btnContinueGame" type="button" hidden>繼續目前村莊</button>
+          </div>
+          <p class="fine">操作：左鍵拖曳下筆 · 右鍵拖曳平移 · 滾輪縮放 · [ ] 調筆刷大小 · 空白鍵暫停。想精細編輯地圖，隨時切到上方「編輯器模式」，兩邊共用同一張地圖。</p>
+        </div>
+      </div>
+      <div class="game-overlay" id="endOverlay">
+        <div class="game-card">
+          <h2 id="endTitle">村莊繁榮</h2>
+          <p class="sub" id="endSub">VICTORY</p>
+          <p class="end-stars" id="endStars"></p>
+          <div class="end-stats">
+            <div><div class="v" id="endPop">—</div><div class="k">人口</div></div>
+            <div><div class="v" id="endHappy">—</div><div class="k">幸福</div></div>
+            <div><div class="v" id="endTime">—</div><div class="k">用時</div></div>
+          </div>
+          <p class="how" id="endText" style="text-align:center"></p>
+          <div>
+            <button class="start-btn" id="btnPlayAgain" type="button">再玩一次</button>
+            <button class="ghost-btn" id="btnSandboxContinue" type="button">沙盒繼續</button>
+          </div>
+          <p class="fine">也可以切到編輯器模式，把這張村莊地圖匯出 map.json 或 GLB，帶去 Unity / Unreal 繼續做。</p>
+        </div>
+      </div>
     </div>
 
     <aside class="panel" id="inspectorPanel" aria-label="參數面板">
       <div class="tabs">
-        <button class="tab-btn active" id="tabWorldBtn" type="button">世界</button>
-        <button class="tab-btn" id="tabMapBtn" type="button">地圖</button>
+        <button class="tab-btn active" id="tabMapBtn" type="button">地圖</button>
         <button class="tab-btn" id="tabBrushBtn" type="button">筆刷</button>
         <button class="tab-btn" id="tabObjBtn" type="button">物件</button>
         <button class="tab-btn" id="tabListBtn" type="button">清單</button>
       </div>
-      <div class="tab-page" id="tabWorld"></div>
-      <div class="tab-page" id="tabMap" hidden></div>
+      <div class="tab-page" id="tabMap"></div>
       <div class="tab-page" id="tabBrush" hidden></div>
       <div class="tab-page" id="tabObj" hidden></div>
       <div class="tab-page" id="tabList" hidden></div>
     </aside>
   </div>
+
+  <!-- ================= GAME ================= -->
+  <section class="doc" id="game">
+    <h2>世界畫筆：玩法與系統</h2>
+    <p class="lede">編輯器的筆刷變成玩法：你不直接控制村民，你改變他們生活的世界。村民幸福產出信仰，信仰支付每一筆——隆起一座山、種一片森林、降一場雨、蓋一間小屋。世界越宜居，村民越多、信仰越快，你能畫的就越大。</p>
+    <div class="cards">
+      <div class="card">
+        <h4>村民 AI 與需求</h4>
+        <p>每位村民有食物、水、休息三種需求，隨時間衰減，頭上圖示顯示最迫切的一項（蘋果／水滴／月亮，逃災時是驚嘆號）。他們會自己走去樹與花叢找食物、去水邊喝水、回小屋休息，避開水域與陡坡。幸福由需求滿足程度加綠意計算；幸福高時信仰產出快、會吸引新村民（人口上限 = 小屋數 × 3，上限 30 人），幸福長期低落村民會離開，人口歸零就失敗。</p>
+      </div>
+      <div class="card">
+        <h4>筆刷與信仰</h4>
+        <p>遊戲筆刷共十種：隆起、凹陷、森林、花草、岩石、降雨、整平、道路、村莊、清除，每種標信仰成本，拖曳持續扣，信仰不足筆刷會變暗並提示。降雨筆刷局部下雨：能滅野火、補水源、解乾旱；村莊筆刷在整平的陸地上生成小屋，成本最高。沙盒開關打開後信仰無限、無勝負，純自由造世界。</p>
+      </div>
+      <div class="card">
+        <h4>四季與災害</h4>
+        <p>每 90 秒推進一個季節，色票與天氣跟著變：春天生長快、夏天容易乾旱、秋天食物產出加倍、冬天降雪且食物消耗加倍。災害隨機發生，10 秒預警橫幅先警告：野火在植被間蔓延（降雨可滅）、洪水讓水位暫時上升、乾旱讓水位下降且食物衰減加速。成功應對給信仰獎勵；設定裡有災害測試按鈕（3 秒預警）方便驗證。</p>
+      </div>
+      <div class="card">
+        <h4>任務鏈與勝負</h4>
+        <p>七道任務依序：隆起一座山 → 種一片森林（樹 ≥ 20）→ 造水源 → 建 3 間小屋 → 人口達 10 → 度過一個冬天 → 幸福達 80% 維持 30 秒。完成給信仰獎勵，全部完成進入勝利結算（人口／幸福／用時／星級），可再玩一次或沙盒繼續。另有暫停、1x／2x 速度、WebAudio 提示音與靜音、遊戲地圖匯出 map.json。</p>
+      </div>
+    </div>
+    <h3>雙模式共用同一張地圖</h3>
+    <p>遊戲與編輯器不是兩份資料：村民就是地圖上的人物物件，小屋就是建築物件，筆刷塗出的每一株都是參數物件。隨時切到編輯器模式精細調整（拉滑桿改房子、換地形樣貌、匯出 GLB），切回遊戲村民會接著生活；編輯期間遊戲時間凍結。反過來，遊戲裡蓋的村莊也能在編輯器裡匯出 map.json／GLB 帶去引擎。</p>
+    <h3>誠實標示：尚未實測的部分</h3>
+    <p>自動化測試能驗證介面切換、開局、HUD 與按鈕，但畫布拖曳下筆、村民長時間行為平衡（需求衰減、信仰收入、吸引與離開的節奏）、災害完整流程與四季推進的實際手感，需要真人玩一輪才算數。若某個數值讓遊戲太難或太鬆，告訴我哪一段，我調那一段。已知簡化：村民不做尋路演算法（以避水、避陡坡的轉向避障代替）、火災以燃燒點蔓延而非逐株燃燒、遊戲進度不跨重新整理保存（地圖可匯出 map.json）。</p>
+  </section>
 
   <!-- ================= DOWNLOAD ================= -->
   <section class="doc" id="download">
@@ -417,7 +602,7 @@
   </section>
 
   <footer>
-    原型說明：本頁編輯器為概念驗證，物件與地圖只存在於目前分頁（有自動快照與 undo，但重新整理會回到範例村莊）；要保存請用「下載 map.json」或「下載專案 ZIP」。正式版依規格書以 Vite + TypeScript 實作，含 localStorage 自動存檔與完整 GLB 匯入/匯出。
+    說明：本頁含《世界畫筆》遊戲模式與 Three.js 地圖編輯器模式，共用同一張地圖；物件、村民與遊戲進度只存在於目前分頁（編輯器有自動快照與 undo，重新整理會回到初始狀態），要保存請用「下載 map.json」或「下載專案 ZIP」。編輯器正式版依規格書以 Vite + TypeScript 實作，含 localStorage 自動存檔與完整 GLB 匯入/匯出；遊戲數值平衡尚待真人實玩驗證，見上方「誠實標示」。
   </footer>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -826,16 +1011,6 @@ var SCHEMAS={
     T('spoiler','尾翼',false),
     C('paintColor','車漆顏色','#c94f4f'),C('glassColor','車窗顏色','#2c3e4a'),C('tireColor','輪胎顏色','#26282b'),
     N('seed','隨機種子',21)]},
-  wall:{label:'城牆',cat:'建築',params:[
-    R('length','長度',2,20,0.1,8),R('height','高度',2,8,0.1,4.2),R('thickness','厚度',0.6,3,0.1,1.6),
-    T('crenels','城垛',true),C('color','石材顏色','#b9ae98'),N('seed','隨機種子',1)]},
-  gate:{label:'城門',cat:'建築',params:[
-    R('width','門洞寬',3,10,0.1,7),R('height','高度',4,10,0.1,6.5),T('roof','塔頂',true),T('banner','旗幟',true),
-    C('color','石材顏色','#b9ae98'),C('roofColor','塔頂顏色','#5d4a3a'),C('bannerColor','旗幟顏色','#b3543f'),
-    N('seed','隨機種子',1)]},
-  waterfall:{label:'瀑布',cat:'花草',params:[
-    R('height','落差',2,16,0.1,7),R('width','水幕寬',1,7,0.1,3),R('pool','水潭半徑',1.2,5,0.1,2.6),
-    C('color','水色','#7cc4dc'),C('rockColor','岩石顏色','#7d7a72'),N('seed','隨機種子',3)]},
   imported:{label:'外部 GLB',cat:'道具',params:[
     C('placeholderColor','佔位顏色（重整後）','#9db3a8')]}
 };
@@ -845,11 +1020,6 @@ function defaultParams(type){var p={};SCHEMAS[type].params.forEach(function(d){p
 var ICONS={
   house:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',
   tower:'<path d="M9 21V9l3-5 3 5v12M9 21h6M12 12v3"/>',
-  wall:'<path d="M3 20V9h3v2h3V9h3v2h3V9h3v2h3v9zM3 15h18"/>',
-  gate:'<path d="M4 21V8h3V5h2v3h6V5h2v3h3v13zM9 21v-5a3 3 0 0 1 6 0v5"/>',
-  waterfall:'<path d="M4 4h16M7 4v9M12 4v11M17 4v9M4 19c2-2 4-2 6 0s4 2 6 0 4-2 4-2"/>',
-  castle:'<path d="M3 21V10h2V7h2v3h2V5h2v2h2V5h2v5h2V7h2v3h2v11zM10 21v-4a2 2 0 0 1 4 0v4"/>',
-  sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   warehouse:'<path d="M3 21V10l9-5 9 5v11M7 21v-7h10v7M7 17h10"/>',
   tree:'<circle cx="12" cy="8" r="5"/><path d="M12 13v8M8 21h8"/>',
   pine:'<path d="M12 3l5 7h-3l4 6H6l4-6H7zM12 16v5"/>',
@@ -871,7 +1041,9 @@ var ICONS={
   barrel:'<path d="M7 4h10M7 20h10M7 4c-2 5-2 11 0 16M17 4c2 5 2 11 0 16M5.6 9h12.8M5.6 15h12.8"/>',
   fence:'<path d="M5 21V7l1.5-2L8 7v14M11 21V7l1.5-2L14 7v14M17 21V7l1.5-2L20 7v14M3 11h18M3 16h18"/>',
   car:'<path d="M4 16l1.5-5h13L20 16M4 16h16M4 16v3h2M20 16v3h-2M7 11l2-4h6l2 4"/><circle cx="7.5" cy="19" r="1.8"/><circle cx="16.5" cy="19" r="1.8"/>',
-  paint:'<path d="M4 20c4 0 5-1 5-4V9M9 9H5a1 1 0 0 1-1-1V4h12v5a1 1 0 0 1-1 1H9zM14 4h5a2 2 0 0 1 2 2v4h-6"/>'
+  paint:'<path d="M4 20c4 0 5-1 5-4V9M9 9H5a1 1 0 0 1-1-1V4h12v5a1 1 0 0 1-1 1H9zM14 4h5a2 2 0 0 1 2 2v4h-6"/>',
+  rain:'<path d="M7 15a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.5 8 3.8 3.8 0 0 1 17.5 15zM8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>',
+  village:'<path d="M3 12l5-4 5 4v7H3zM13 12l4-3 4 3v7h-8M6 19v-4h4v4"/>'
 };
 function icon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[name]||'')+'</svg>';}
 
@@ -885,21 +1057,6 @@ function M(color,opts){
   if(opts.emissive){m.emissive=new THREE.Color(opts.emissive);m.emissiveIntensity=opts.ei!=null?opts.ei:0.8;}
   if(opts.opacity!=null&&opts.opacity<1){m.transparent=true;m.opacity=opts.opacity;}
   matCache[key]=m;return m;
-}
-var waterfallTex=null,waterfallMats={};
-function waterfallMat(color){
-  if(!waterfallTex){
-    var cv=document.createElement('canvas');cv.width=64;cv.height=128;var cx=cv.getContext('2d'),r=mulberry32(42);
-    cx.fillStyle='rgb(200,225,235)';cx.fillRect(0,0,64,128);
-    for(var i=0;i<90;i++){var x=r()*64,y=r()*128,l=12+r()*40,a=0.25+r()*0.6;
-      cx.fillStyle='rgba(255,255,255,'+a.toFixed(2)+')';cx.fillRect(x,y,1+r()*2,l);cx.fillRect(x,y-128,1+r()*2,l);}
-    waterfallTex=new THREE.CanvasTexture(cv);waterfallTex.wrapS=waterfallTex.wrapT=THREE.RepeatWrapping;
-    waterfallTex.colorSpace=THREE.SRGBColorSpace;
-  }
-  if(!waterfallMats[color])waterfallMats[color]=new THREE.MeshStandardMaterial({color:new THREE.Color(color),map:waterfallTex,
-    transparent:true,opacity:0.88,roughness:0.25,metalness:0,emissive:new THREE.Color(color),emissiveIntensity:0.18,
-    side:THREE.DoubleSide,depthWrite:false});
-  return waterfallMats[color];
 }
 function shade(hex,amt){var c=new THREE.Color(hex);c.offsetHSL(0,0,amt);return '#'+c.getHexString();}
 function mesh(geo,mat,x,y,z){var m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);m.castShadow=true;m.receiveShadow=true;return m;}
@@ -917,7 +1074,6 @@ function prism(w,d,h,color){
   var g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.computeVertexNormals();
-  g.userData.kit={key:'prism',make:function(){return prism(1,1,1,'#ffffff').geometry;},scale:[w,h,d]};
   return mesh(g,M(color,{flat:true,rough:0.9}),0,0,0);
 }
 function windowsOnWall(g,w,wallH,floors,depth,litRatio,rng,frontBack){
@@ -1192,59 +1348,6 @@ var GENERATORS={
     }
     return{group:g,footprint:L*0.58};
   },
-  wall:function(p){
-    var g=new THREE.Group(),L=p.length,H=p.height,T=p.thickness,dark=shade(p.color,-0.09);
-    g.add(B(L,H+1.5,T,p.color,0,(H-1.5)/2,0,{flat:true})); // sinks 1.5 m so slopes never show a gap
-    g.add(B(L+0.02,0.14,T+0.06,dark,0,H*0.34,0,{flat:true}));
-    g.add(B(L+0.02,0.14,T+0.06,dark,0,H*0.68,0,{flat:true}));
-    g.add(B(L,0.3,T+0.3,dark,0,H+0.1,0,{flat:true}));
-    if(p.crenels){
-      var n=Math.max(2,Math.floor(L/1.35));
-      for(var i=0;i<n;i++){var x=lerp(-L/2+0.4,L/2-0.4,i/(n-1));
-        [-1,1].forEach(function(s){g.add(B(0.6,0.72,0.34,p.color,x,H+0.6,s*(T/2+0.05),{flat:true}));});}
-    }
-    return{group:g,footprint:Math.max(T,L*0.5)};
-  },
-  gate:function(p){
-    var g=new THREE.Group(),W=p.width,H=p.height,tw=2.6,D=3.4,dark=shade(p.color,-0.1);
-    [-1,1].forEach(function(s){
-      var x=s*(W/2+tw/2);
-      g.add(B(tw,H+1.5+1.2,D,p.color,x,(H+1.2-1.5)/2,0,{flat:true}));
-      g.add(B(tw+0.4,0.36,D+0.4,dark,x,H+1.2,0,{flat:true}));
-      if(p.roof){var r=CO(tw*0.95,2.4,4,p.roofColor,x,H+1.38+1.2,0,{flat:true});r.rotation.y=Math.PI/4;g.add(r);}
-      else [-1,1].forEach(function(a){[-1,1].forEach(function(b){
-        g.add(B(0.6,0.8,0.6,p.color,x+a*(tw/2-0.3),H+1.75,b*(D/2-0.3),{flat:true}));});});
-      if(p.banner)[-1,1].forEach(function(f){g.add(B(0.9,2,0.06,p.bannerColor,x,H*0.62,f*(D/2+0.04)));});
-    });
-    g.add(B(W+0.2,H*0.3,D,p.color,0,H*0.85,0,{flat:true}));
-    g.add(B(W+0.2,0.3,D+0.3,dark,0,H+0.15,0,{flat:true}));
-    [-1,1].forEach(function(f){g.add(B(W-0.3,0.45,0.18,'#3a2e24',0,H*0.7-0.2,f*(D/2-0.12)));});
-    var n=Math.max(2,Math.floor(W/1.3));
-    for(var i=0;i<n;i++){var x=lerp(-W/2+0.35,W/2-0.35,i/(n-1));
-      [-1,1].forEach(function(f){g.add(B(0.55,0.7,0.4,p.color,x,H+0.6,f*(D/2-0.2),{flat:true}));});}
-    return{group:g,footprint:W/2+tw};
-  },
-  waterfall:function(p){
-    var g=new THREE.Group(),H=p.height,W=p.width,Rp=p.pool,face=-Rp+0.35,rng=mulberry32(p.seed*977+5);
-    var geo=new THREE.PlaneGeometry(W,H+0.4,1,8),pos=geo.attributes.position,uv=geo.attributes.uv;
-    for(var i=0;i<pos.count;i++){ // the sheet leaves the lip, then falls slightly away from the cliff
-      var t=clamp((pos.getY(i)+(H+0.4)/2)/(H+0.4),0,1);
-      pos.setXYZ(i,pos.getX(i)*(1+0.12*(1-t)),t*(H+0.4)-0.2,face+0.55*Math.sqrt(1-t));
-      uv.setXY(i,uv.getX(i)*Math.max(1,W/2),uv.getY(i)*(H+0.4)/3);
-    }
-    geo.computeVertexNormals();
-    var sheet=new THREE.Mesh(geo,waterfallMat(p.color));sheet.renderOrder=2;g.add(sheet);
-    g.add(B(W*0.92,0.06,2.6,p.color,0,H+0.02,face-1.3,{opacity:0.85,rough:0.2}));
-    g.add(CY(Rp,Rp*0.9,0.1,18,p.color,0,0.52,0,{opacity:0.82,rough:0.15}));
-    for(var f=0;f<7;f++){var fx=(rng()-0.5)*W,fs=0.35+rng()*0.45;
-      g.add(mesh(new THREE.IcosahedronGeometry(fs,0),M('#f4fbff',{opacity:0.7,rough:0.6,flat:true}),fx,0.6,face+0.5+rng()*0.9));}
-    for(var m=0;m<3;m++)g.add(SP(0.9+rng()*0.7,'#eef7fb',(rng()-0.5)*W,1.1+rng()*0.8,face+1.2+rng(),{opacity:0.22,rough:1}));
-    for(var r=0;r<6;r++){var side=r%2?1:-1,top=r<4,rs=0.45+rng()*0.5;
-      var rk=mesh(new THREE.DodecahedronGeometry(rs,0),M(p.rockColor,{flat:true}),
-        side*(top?W/2+0.3+rng()*0.4:Rp*0.9+rng()*0.4),top?H+0.1:0.45,top?face-0.6-rng()*1.6:(rng()-0.5)*Rp);
-      rk.rotation.set(rng()*3,rng()*3,0);g.add(rk);}
-    return{group:g,footprint:Math.max(W/2,Rp)+0.5,anim:{flow:true}};
-  },
   imported:function(p){
     var g=new THREE.Group();
     g.add(B(1.6,1.6,1.6,p.placeholderColor||'#9db3a8',0,0.8,0,{flat:true,opacity:0.85}));
@@ -1341,8 +1444,7 @@ var TERRAIN_TYPES={
   volcano:{label:'火山',desc:'一座帶火山口的錐形火山',amplitude:5.4,water:0.2,hScale:1.45},
   basin:{label:'盆地',desc:'四周高、中央低的盆地與湖泊',amplitude:3.8,water:0.55,hScale:1.1},
   plateau:{label:'高原階地',desc:'一層層的階梯狀高原',amplitude:4.4,water:0.05,hScale:1.1},
-  dunes:{label:'沙丘',desc:'風向一致的波浪沙丘',amplitude:2.7,water:-0.7,hScale:0.85},
-  alpine:{label:'山林',desc:'大尺度稜線與山谷，適合高起伏的山林',amplitude:12,water:0.6,hScale:1.3}
+  dunes:{label:'沙丘',desc:'風向一致的波浪沙丘',amplitude:2.7,water:-0.7,hScale:0.85}
 };
 var mapParams={size:96,amplitude:3.2,hills:6,seed:20261216,waterLevel:0.4,palette:'meadow',terrainType:'hills',
   scatter:{tree:55,rock:30,crystal:12,flower:60},scatterSeed:777,timeOfDay:0.38,grid:false,shadows:true,
@@ -1369,7 +1471,7 @@ function loadSculpt(arr){
   if(!Array.isArray(arr))return;
   arr.forEach(function(pair){
     if(Array.isArray(pair)&&pair[0]>=0&&pair[0]<sculptData.length&&isFinite(pair[1]))
-      sculptData[pair[0]]=clamp(pair[1],-30,30);
+      sculptData[pair[0]]=clamp(pair[1],-9,11);
   });
 }
 function hasSculpt(){for(var i=0;i<sculptData.length;i++)if(Math.abs(sculptData[i])>0.015)return true;return false;}
@@ -1480,21 +1582,11 @@ function baseHeightAt(x,z){
     var wave=Math.sin((x*0.62+z*0.24)*(6.2/size)*3.4+broad*3.2+terrainCache.phase);
     h=base+amp*(Math.pow(0.5+0.5*wave,1.6)*1.05-0.32+n*0.14);
     h-=smoothstep(0.9,1.06,d)*(amp+2);
-  }else if(type==='alpine'){
-    var F=(0.75+mp.hills*0.06)/size;
-    var wx=x+valueNoise(x*F*1.6+3,z*F*1.6+3,mp.seed+41)*size*0.14;
-    var wz=z+valueNoise(x*F*1.6+17,z*F*1.6+17,mp.seed+43)*size*0.14;
-    var ra=1-Math.abs(valueNoise(wx*F*2.3,wz*F*2.3,mp.seed+31));
-    var rb=1-Math.abs(valueNoise(wx*F*5.1+9,wz*F*5.1+9,mp.seed+37));
-    var mass=valueNoise(wx*F*1.2+5,wz*F*1.2+5,mp.seed+3)*0.5+0.5;
-    var fine=valueNoise(x*F*16,z*F*16,mp.seed+9)*0.05+valueNoise(x*F*34,z*F*34,mp.seed+11)*0.02;
-    h=base-amp*0.4+amp*(Math.pow(ra,2.3)*0.8+Math.pow(rb,2)*0.25*ra+mass*0.55+fine);
-    h-=smoothstep(0.86,1.04,d)*(amp*0.85+3);
   }else{ // hills (original formula)
     h=base+amp*n*(1-smoothstep(0.7,1,d)*0.55);
     h-=smoothstep(0.82,1.04,d)*(amp+3);
   }
-  if(mp.plaza!==false)h=lerp(plazaH,h,smoothstep(8,20,r)); // flat village plaza at the centre
+  h=lerp(plazaH,h,smoothstep(8,20,r)); // flat village plaza at the centre
   return h;
 }
 function heightAt(x,z){return baseHeightAt(x,z)+sculptAt(x,z);}
@@ -1583,7 +1675,6 @@ function refreshTerrainSurface(){
   pos.needsUpdate=true;colAttr.needsUpdate=true;
   terrainMesh.geometry.computeVertexNormals();
   terrainMesh.geometry.computeBoundingSphere();
-  buildRoads();
 }
 function buildTerrain(){
   var mp=mapParams,pal=PALETTES[mp.palette];
@@ -1591,7 +1682,7 @@ function buildTerrain(){
   scene.fog=new THREE.Fog(new THREE.Color(pal.fog),mp.size*1.05,mp.size*2.9);
   applyFog();
   if(terrainMesh){scene.remove(terrainMesh);terrainMesh.geometry.dispose();terrainMesh.material.dispose();}
-  var seg=clamp(Math.round(mp.size/0.85),110,220);
+  var seg=110;
   var geo=new THREE.PlaneGeometry(mp.size,mp.size,seg,seg);
   geo.rotateX(-Math.PI/2);
   geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3));
@@ -1645,16 +1736,6 @@ function buildScatter(){
     });
     if(im.instanceColor)im.instanceColor.needsUpdate=true;
     scatterGroup.add(im);scatterCount+=list.length;
-  }
-  if(mp.biome){
-    var placed=biomeScatter(rng,pal,instanced);
-    var crystalsB=spots(Math.round(mp.scatter.crystal*0.7),{clearCenter:0,clearObjects:2.4,maxSlope:1.2});
-    crystalScatterMat=new THREE.MeshStandardMaterial({color:new THREE.Color(pal.crystal),flatShading:true,roughness:0.22,
-      emissive:new THREE.Color(pal.crystal),emissiveIntensity:0.55,transparent:true,opacity:0.94});
-    instanced(new THREE.OctahedronGeometry(0.42,0),crystalScatterMat,crystalsB,function(sp,d){
-      d.position.set(sp.x,sp.h+0.75*sp.s,sp.z);d.scale.set(sp.s,sp.s*2.1,sp.s);d.rotation.set((sp.r-0.5)*0.5,sp.rot,(sp.r-0.5)*0.5);});
-    scatterCount=placed+crystalsB.length;
-    updateStats();return;
   }
   // trees (trunk + canopy)
   var trees=spots(Math.round(mp.scatter.tree*2),{clearCenter:11,clearObjects:3.2});
@@ -1747,140 +1828,6 @@ function applyQuality(){
   resize();
 }
 
-
-/* ---------------- kit instancing ----------------
-   Every primitive of every static object (box, cylinder, cone, sphere, polyhedron, gable prism) is drawn as an
-   instance of a shared unit geometry, scaled by its matrix; colour lives in instanceColor. One InstancedMesh per
-   (primitive shape, material class) serves the whole map, so draw calls stop growing with the object count.
-   Records keep their own params/transform, so selection, editing, undo and save are unchanged. */
-var kitEnabled=true,kitGroup=new THREE.Group();kitGroup.name='kit';scene.add(kitGroup);
-var kitBuckets=new Map(),kitDirty=new Set(),_km=new THREE.Matrix4(),KIT_HIDE=new THREE.Matrix4().makeScale(0,0,0);
-function kitShape(geo){
-  if(geo.userData.kit)return geo.userData.kit;
-  var p=geo.parameters,t=geo.type;if(!p)return null;
-  function q(v){return Math.round(v*1000)/1000;}
-  function ang(){return '|'+q(p.thetaStart||0)+'|'+q(p.thetaLength!=null?p.thetaLength:Math.PI*2);}
-  if(t==='BoxGeometry'&&p.widthSegments===1&&p.heightSegments===1&&p.depthSegments===1)
-    return{key:'box',make:function(){return new THREE.BoxGeometry(1,1,1);},scale:[p.width,p.height,p.depth]};
-  if(t==='ConeGeometry')
-    return{key:'cone|'+p.radialSegments+'|'+p.heightSegments+'|'+(p.openEnded?1:0)+ang(),
-      make:function(){return new THREE.ConeGeometry(1,1,p.radialSegments,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);},
-      scale:[p.radius,p.height,p.radius]};
-  if(t==='CylinderGeometry'){
-    var m=Math.max(p.radiusTop,p.radiusBottom)||1,a=Math.round(p.radiusTop/m*50)/50,b=Math.round(p.radiusBottom/m*50)/50;
-    return{key:'cyl|'+a+'|'+b+'|'+p.radialSegments+'|'+p.heightSegments+'|'+(p.openEnded?1:0)+ang(),
-      make:function(){return new THREE.CylinderGeometry(a,b,1,p.radialSegments,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);},
-      scale:[m,p.height,m]};
-  }
-  if(t==='SphereGeometry')
-    return{key:'sph|'+p.widthSegments+'|'+p.heightSegments+'|'+q(p.phiStart)+'|'+q(p.phiLength)+'|'+q(p.thetaStart)+'|'+q(p.thetaLength),
-      make:function(){return new THREE.SphereGeometry(1,p.widthSegments,p.heightSegments,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength);},
-      scale:[p.radius,p.radius,p.radius]};
-  if(/^(Icosahedron|Octahedron|Dodecahedron|Tetrahedron)Geometry$/.test(t))
-    return{key:t+'|'+p.detail,make:function(){return new THREE[t](1,p.detail);},scale:[p.radius,p.radius,p.radius]};
-  return null;
-}
-function kitMatKey(m){
-  return [m.roughness,m.metalness,m.flatShading?1:0,m.emissive?m.emissive.getHexString():'',
-    m.emissiveIntensity||0,m.transparent?m.opacity:1,m.side].join('|');
-}
-function kitBucket(shape,mat,cast){
-  var key=shape.key+'#'+kitMatKey(mat)+'#'+(cast?1:0),b=kitBuckets.get(key);
-  if(!b){
-    var km=new THREE.MeshStandardMaterial({color:0xffffff,roughness:mat.roughness,metalness:mat.metalness,flatShading:mat.flatShading,side:mat.side});
-    if(mat.emissive){km.emissive.copy(mat.emissive);km.emissiveIntensity=mat.emissiveIntensity;}
-    if(mat.transparent){km.transparent=true;km.opacity=mat.opacity;}
-    b={key:key,geo:shape.make(),mat:km,cast:cast,count:0,cap:0,im:null,owners:[]};
-    kitBuckets.set(key,b);
-  }
-  return b;
-}
-function kitGrow(b,need){
-  if(b.cap>=need)return;
-  var cap=Math.max(32,b.cap*2);while(cap<need)cap*=2;
-  var im=new THREE.InstancedMesh(b.geo,b.mat,cap);
-  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  im.setColorAt(0,new THREE.Color(1,1,1));
-  if(b.im){
-    im.instanceMatrix.array.set(b.im.instanceMatrix.array.subarray(0,b.count*16));
-    im.instanceColor.array.set(b.im.instanceColor.array.subarray(0,b.count*3));
-    kitGroup.remove(b.im);b.im.dispose();
-  }
-  im.count=b.count;im.castShadow=b.cast;im.receiveShadow=true;im.frustumCulled=false;
-  im.userData.kit=b;im.name='kit_'+b.key.split('|')[0];
-  b.im=im;b.cap=cap;kitGroup.add(im);kitDirty.add(b);
-}
-/* pull every kit-shaped mesh out of a generated group. Static objects: the part keeps a fixed local matrix and
-   the rest is baked as before. Animated objects (live): the mesh stays in the rig, hidden, and the part follows
-   its matrixWorld every frame, so limbs still swing while drawing through the shared InstancedMesh. */
-function kitSplit(group,live){
-  group.updateMatrixWorld(true);
-  var parts=[],taken=[];
-  group.traverse(function(o){
-    if(!o.isMesh||o.isInstancedMesh||Array.isArray(o.material)||!o.visible)return;
-    var sh=kitShape(o.geometry);if(!sh)return;
-    var sm=new THREE.Matrix4().makeScale(sh.scale[0]||1e-4,sh.scale[1]||1e-4,sh.scale[2]||1e-4);
-    var pt={bucket:kitBucket(sh,o.material,o.castShadow),color:o.material.color.clone(),idx:-1};
-    if(live){pt.src=o;pt.s=sm;o.visible=false;}
-    else{pt.local=o.matrixWorld.clone().multiply(sm);taken.push(o);}
-    parts.push(pt);
-  });
-  if(live)return{parts:parts,rest:group};
-  taken.forEach(function(o){o.parent.remove(o);o.geometry.dispose();});
-  return{parts:parts,rest:bakeStatic(group)};
-}
-function kitWorld(rec,pt,out){
-  return pt.src?out.multiplyMatrices(pt.src.matrixWorld,pt.s):out.multiplyMatrices(rec.group.matrix,pt.local);
-}
-function kitAttach(rec,parts){
-  rec.kit=parts;
-  parts.forEach(function(pt){
-    var b=pt.bucket;kitGrow(b,b.count+1);
-    pt.idx=b.count;b.owners[pt.idx]={rec:rec,pt:pt};b.count++;b.im.count=b.count;
-    b.im.setColorAt(pt.idx,pt.color);kitDirty.add(b);
-  });
-}
-function kitPlace(rec){
-  if(!rec.kit)return;
-  rec.group.updateMatrix();
-  if(rec.anim)rec.group.updateMatrixWorld(true);
-  var vis=rec.group.visible;
-  rec.kit.forEach(function(pt){
-    if(vis)kitWorld(rec,pt,_km);else _km.copy(KIT_HIDE);
-    pt.bucket.im.setMatrixAt(pt.idx,_km);kitDirty.add(pt.bucket);
-  });
-}
-function kitDetach(rec){
-  if(!rec.kit)return;
-  rec.kit.forEach(function(pt){
-    var b=pt.bucket,last=b.count-1,arr=b.im.instanceMatrix.array,col=b.im.instanceColor.array;
-    if(pt.idx!==last){ // swap-remove: the last instance moves into the freed slot
-      var mover=b.owners[last];
-      arr.copyWithin(pt.idx*16,last*16,last*16+16);col.copyWithin(pt.idx*3,last*3,last*3+3);
-      mover.pt.idx=pt.idx;b.owners[pt.idx]=mover;
-    }
-    b.owners.length=last;b.count=last;b.im.count=last;kitDirty.add(b);
-  });
-  rec.kit=null;
-}
-function kitFlush(){
-  kitDirty.forEach(function(b){
-    b.im.instanceMatrix.needsUpdate=true;
-    if(b.im.instanceColor)b.im.instanceColor.needsUpdate=true;
-    b.im.boundingSphere=null;b.im.boundingBox=null;
-  });
-  kitDirty.clear();
-}
-function setKitEnabled(v){
-  kitEnabled=v;
-  objects.forEach(function(rec){if(rec.type!=='imported')rebuildObject(rec);});
-  kitFlush();
-}
-function kitStats(){
-  var meshes=0,inst=0;kitBuckets.forEach(function(b){if(b.count){meshes++;inst+=b.count;}});
-  return{meshes:meshes,instances:inst};
-}
-
 /* ---------------- objects ---------------- */
 var objects=new Map(),nextId=1,selectedId=null;
 var objectsGroup=new THREE.Group();scene.add(objectsGroup);
@@ -1902,12 +1849,8 @@ function addObject(type,params,x,z,rotDeg,scale,extra){
 function rebuildObject(rec){
   disposeGroup(rec.group);
   while(rec.group.children.length)rec.group.remove(rec.group.children[0]);
-  kitDetach(rec);
   var built=GENERATORS[rec.type](rec.params);
-  if(rec.type==='imported'||(built.anim&&!kitEnabled))rec.group.add(built.group);
-  else if(built.anim){var lv=kitSplit(built.group,true);rec.group.add(lv.rest);kitAttach(rec,lv.parts);}
-  else if(kitEnabled){var sp=kitSplit(built.group);rec.group.add(sp.rest);kitAttach(rec,sp.parts);}
-  else rec.group.add(bakeStatic(built.group));
+  rec.group.add(built.group);
   rec.footprint=built.footprint;rec.anim=built.anim||null;
   rec.group.traverse(function(o){o.userData.oid=rec.id;});
   placeGroup(rec);
@@ -1922,7 +1865,6 @@ function placeGroup(rec){
   rec.group.rotation.y=rec.rot*Math.PI/180;
   rec.group.scale.setScalar(rec.scale);
   rec.group.visible=recVisible(rec);
-  kitPlace(rec);
 }
 function applyLayers(){
   objects.forEach(placeGroup);
@@ -1930,7 +1872,7 @@ function applyLayers(){
   updateSelRing();
 }
 function removeObject(rec){
-  kitDetach(rec);objectsGroup.remove(rec.group);disposeGroup(rec.group);objects.delete(rec.id);
+  objectsGroup.remove(rec.group);disposeGroup(rec.group);objects.delete(rec.id);
   if(selectedId===rec.id)select(null);
 }
 function clearObjects(){Array.from(objects.values()).forEach(removeObject);select(null);}
@@ -2029,7 +1971,6 @@ function buildControl(def,get,set,onCommit){
   return wrap;
 }
 function switchTab(which){
-  $('tabWorld').hidden=which!=='world';$('tabWorldBtn').classList.toggle('active',which==='world');
   $('tabMap').hidden=which!=='map';$('tabBrush').hidden=which!=='brush';
   $('tabObj').hidden=which!=='obj';$('tabList').hidden=which!=='list';
   $('tabMapBtn').classList.toggle('active',which==='map');
@@ -2039,7 +1980,6 @@ function switchTab(which){
   if(which==='list')renderListTab();
 }
 $('tabMapBtn').addEventListener('click',function(){switchTab('map');});
-$('tabWorldBtn').addEventListener('click',function(){switchTab('world');});
 $('tabBrushBtn').addEventListener('click',function(){setMode('brush');renderBrushTab();});
 $('tabObjBtn').addEventListener('click',function(){switchTab('obj');});
 $('tabListBtn').addEventListener('click',function(){switchTab('list');});
@@ -2156,10 +2096,10 @@ function renderMapTab(){
     {def:S('palette','地圖色票 / Biome',palOpts,mapParams.palette),
      get:function(){return mapParams.palette;},
      set:function(v){mapParams.palette=v;scheduleTerrain();}},
-    {def:R('size','地圖大小（公尺）',64,224,8,mapParams.size),
+    {def:R('size','地圖大小（公尺）',64,160,8,mapParams.size),
      get:function(){return mapParams.size;},
      set:function(v){mapParams.size=v;scheduleTerrain();}},
-    {def:R('amplitude','地形高度起伏',0,20,0.1,mapParams.amplitude),
+    {def:R('amplitude','地形高度起伏',0,7,0.1,mapParams.amplitude),
      get:function(){return mapParams.amplitude;},
      set:function(v){mapParams.amplitude=v;scheduleTerrain();}},
     {def:R('hills','丘陵密度',2,12,1,mapParams.hills),
@@ -2181,16 +2121,6 @@ function renderMapTab(){
       function(v){mapParams.scatter[pair[0]]=v;scheduleScatter();},
       recordHistory));
   });
-  el.appendChild(buildControl(T('biome','生態分布（海拔／坡度／林線）',!!mapParams.biome),
-    function(){return !!mapParams.biome;},
-    function(v){mapParams.biome=v?{cover:0.6,treeline:0.78,patch:1,clear:[],shrooms:false}:null;scheduleScatter();renderMapTab();},
-    recordHistory));
-  if(mapParams.biome){
-    el.appendChild(buildControl(R('cover','森林覆蓋',0,1,0.05,mapParams.biome.cover),
-      function(){return mapParams.biome.cover;},function(v){mapParams.biome.cover=v;scheduleScatter();},recordHistory));
-    el.appendChild(buildControl(R('treeline','林線（海拔比例）',0.35,1,0.01,mapParams.biome.treeline),
-      function(){return mapParams.biome.treeline;},function(v){mapParams.biome.treeline=v;scheduleScatter();},recordHistory));
-  }
   var h2=document.createElement('h3');h2.textContent='環境';el.appendChild(h2);
   var sunDef=R('timeOfDay','日照時刻',0.04,0.96,0.01,mapParams.timeOfDay);
   sunDef.fmt=function(v){var mins=Math.round(360+v*720);return String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');};
@@ -2215,8 +2145,6 @@ function renderMapTab(){
   el.appendChild(buildControl(S('quality','品質檔位',[['high','高（像素比 2 + 陰影 2048）'],['medium','中（像素比 1.5 + 陰影 1024）'],['low','低（像素比 1 + 關陰影）']],mapParams.quality||'high'),
     function(){return mapParams.quality||'high';},
     function(v){mapParams.quality=v;applyQuality();},recordHistory));
-  el.appendChild(buildControl(T('instancing','合批渲染（零件 InstancedMesh）',kitEnabled),
-    function(){return kitEnabled;},function(v){setKitEnabled(v);toast(v?'已開啟合批渲染':'已關閉合批渲染（每個物件各自繪製）');}));
   var perf=document.createElement('p');perf.className='gate-result';perf.id='perfPanel';perf.textContent='效能：—';
   el.appendChild(perf);
   var hStyle=document.createElement('h3');hStyle.textContent='全場景風格預設（色票＋形體）';el.appendChild(hStyle);
@@ -2234,19 +2162,6 @@ function renderMapTab(){
   var b2=document.createElement('button');b2.type='button';b2.className='pbtn';b2.textContent='隨機地圖';
   b2.addEventListener('click',function(){randomMap();});
   row.appendChild(b1);row.appendChild(b2);el.appendChild(row);
-  var rowE=document.createElement('div');rowE.className='btn-row';
-  var bErode=document.createElement('button');bErode.type='button';bErode.className='pbtn';bErode.textContent='水力侵蝕一次';
-  bErode.addEventListener('click',function(){
-    if(SCULPT_N<129){ // resample existing sculpt/paint onto the finer grid first (still reading the old one)
-      var newS=new Float32Array(129*129),newP=new Uint8Array(129*129);
-      for(var id=0;id<129*129;id++){var w=cellWorld2(id);newS[id]=sculptAt(w.x,w.z);newP[id]=paintAt(w.x,w.z);}
-      setLayerRes(129);sculptData=newS;paintData=newP;
-    }
-    var r=erodeTerrain(Math.floor(Math.random()*1e6),1);
-    rebuildWorldAfterTerrain();recordHistory();
-    toast('水力侵蝕完成：'+Math.round(r.drops/1000)+'k 雨滴，搬移 '+Math.round(r.moved)+' m³（可復原）');
-  });
-  rowE.appendChild(bErode);el.appendChild(rowE);
   var row2=document.createElement('div');row2.className='btn-row';
   var bCheck=document.createElement('button');bCheck.type='button';bCheck.className='pbtn';bCheck.textContent='檢查地圖';
   var gate=document.createElement('p');gate.className='gate-result';gate.id='gateResult';
@@ -2458,7 +2373,9 @@ var BRUSHES=[
   {id:'smooth',label:'平滑地形',icon:'smooth',kind:'terrain',desc:'柔化雕刻過的稜角，讓山坡更自然。'},
   {id:'paint',label:'地表繪製',icon:'paint',kind:'paint',desc:'把草地、沙地、雪地、岩石、泥土或熔岩色刷到地面上，不改變高度。'},
   {id:'road',label:'道路筆刷',icon:'flatten',kind:'road',desc:'拖曳鋪路：自動整平路面並鋪上道路面（可在筆刷分頁改成小徑）。'},
-  {id:'eraseBrush',label:'清除筆刷',icon:'eraser',kind:'erase',desc:'拖曳清除範圍內的花草與道具（建築、人物與鎖定物件不會被誤刪）。'}
+  {id:'eraseBrush',label:'清除筆刷',icon:'eraser',kind:'erase',desc:'拖曳清除範圍內的花草與道具（建築、人物與鎖定物件不會被誤刪）。'},
+  {id:'rain',label:'降雨',icon:'rain',kind:'rain',desc:'局部降雨：滅野火、補水源、解乾旱。遊戲模式消耗信仰。'},
+  {id:'village',label:'村莊',icon:'village',kind:'village',desc:'在整平的陸地上生成一間小屋（自動整地）。遊戲模式成本高，人口上限 = 小屋數 × 3。'}
 ];
 var brush={type:'forest',radius:7,density:55,strength:55,sizeVar:45};
 function brushDef(){return BRUSHES.filter(function(b){return b.id===brush.type;})[0]||BRUSHES[0];}
@@ -2574,6 +2491,7 @@ function brushSpawnParams(type){
   return params;
 }
 function pickBrushType(){
+  if(brush.type==='flower')return Math.random()<0.55?'flower':'grass'; // 花草筆刷
   if(brush.type!=='forest')return brush.type;
   var r=Math.random();
   return r<0.36?'tree':r<0.64?'pine':r<0.76?'rock':r<0.88?'flower':'grass';
@@ -2649,7 +2567,7 @@ function paintRoad(center){
     var w=0.5+0.5*Math.cos(Math.PI*dist/radius);w=w*w*(3-2*w);
     var idx=j*n+i,cur=baseHeightAt(wx,wz)+sculptData[idx];
     var delta=(targetH-cur)*0.55*w;
-    if(Math.abs(delta)>0.002){sculptData[idx]=clamp(sculptData[idx]+delta,-30,30);changed=true;}
+    if(Math.abs(delta)>0.002){sculptData[idx]=clamp(sculptData[idx]+delta,-9,11);changed=true;}
   }
   if(changed)terrainSurfaceDirty=true;
   return changed;
@@ -2682,7 +2600,7 @@ function paintTerrain(center,dt){
       delta=(avg-src[idx])*Math.min(1,(brush.strength/100)*5*dt)*w;
     }
     if(delta){
-      sculptData[idx]=clamp(sculptData[idx]+delta,-30,30);
+      sculptData[idx]=clamp(sculptData[idx]+delta,-9,11);
       changed=true;
     }
   }
@@ -2755,11 +2673,9 @@ function castAt(e){
 }
 function pickObject(e){
   castAt(e);
-  kitFlush();
-  var hits=raycaster.intersectObjects(objectsGroup.children.concat(kitGroup.children),true);
+  var hits=raycaster.intersectObjects(objectsGroup.children,true);
   for(var i=0;i<hits.length;i++){
-    var oid=hits[i].object.userData.oid,kb=hits[i].object.userData.kit;
-    if(!oid&&kb&&hits[i].instanceId!=null){var ow=kb.owners[hits[i].instanceId];oid=ow&&ow.rec.id;}
+    var oid=hits[i].object.userData.oid;
     if(oid){var rec=objects.get(oid);if(rec&&recVisible(rec))return rec;}
   }
   return null;
@@ -2773,13 +2689,23 @@ function pickTerrain(e){
 var downPos=null,dragging=null,dragMoved=false,dragStart=null,dragOffsets=[];
 var painting=false,paintPoint=null,lastStamp=null,strokeChanged=false;
 var boxStart=null,walkLook=null;
-var FOOTPRINT_EST={house:3.7,tower:2.6,warehouse:5,tree:2.1,pine:1.7,flower:0.75,grass:0.9,mushroom:0.9,crystal:1,rock:1.25,human:0.5,robot:0.5,lamp:0.45,crate:0.8,barrel:0.45,fence:2.4,car:2.6,imported:1.2,wall:4,gate:5,waterfall:3};
+var FOOTPRINT_EST={house:3.7,tower:2.6,warehouse:5,tree:2.1,pine:1.7,flower:0.75,grass:0.9,mushroom:0.9,crystal:1,rock:1.25,human:0.5,robot:0.5,lamp:0.45,crate:0.8,barrel:0.45,fence:2.4,car:2.6,imported:1.2};
 function stampBrush(kind,pt){
-  if(kind==='scatter')return paintScatter(pt);
-  if(kind==='erase')return paintErase(pt);
-  if(kind==='paint')return paintGround(pt);
-  if(kind==='road')return paintRoad(pt);
-  return false;
+  // 世界畫筆 game mode: stamps cost faith (charged only when the stamp changes something)
+  if(kind==='rain')return true; // continuous effect + cost handled in updateGame
+  if(kind==='village'){
+    if(!gameCanAffordBrush()){gameDenyBrush();return false;}
+    if(placeCottage(pt)){gameChargeBrush();return true;}
+    return false;
+  }
+  if(!gameCanAffordBrush()){gameDenyBrush();return false;}
+  var changed=false;
+  if(kind==='scatter')changed=paintScatter(pt);
+  else if(kind==='erase')changed=paintErase(pt);
+  else if(kind==='paint')changed=paintGround(pt);
+  else if(kind==='road')changed=paintRoad(pt);
+  if(changed)gameChargeBrush();
+  return changed;
 }
 renderer.domElement.addEventListener('pointerdown',function(e){
   downPos={x:e.clientX,y:e.clientY};dragMoved=false;
@@ -2957,6 +2883,15 @@ document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
   if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
   keysDown[e.key.toLowerCase()]=true;
+  if(typeof appMode!=='undefined'&&appMode==='game'){
+    if(e.key===' '){e.preventDefault();toggleGamePause();}
+    else if(e.key==='Escape'){$('gameSettings').classList.remove('show');}
+    else if(e.key==='['||e.key===']'){
+      brush.radius=clamp(brush.radius+(e.key===']'?1:-1),2,22);
+      syncGameBrushBar();toast('筆刷半徑 '+brush.radius+' 公尺');
+    }
+    return; // editor shortcuts (undo/delete/rotate...) are off in game mode
+  }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){e.preventDefault();duplicateSelected();}
@@ -3000,16 +2935,18 @@ function panCamera(dt){
 /* ---------------- history & serialization ---------------- */
 var historyStack=[],historyIdx=-1;
 function serialize(){
-  return JSON.stringify({version:1,
+  var gameSnap=(typeof game!=='undefined'&&game&&game.started)?{game:'world-painter',
+    faith:game.sandbox?'infinite':Math.floor(game.faith),population:game.villagers.length,
+    happiness:Math.round(game.happiness),season:SEASONS[game.seasonIdx].id,
+    questIndex:game.questIdx,elapsedSec:Math.round(game.elapsed),
+    note:'遊戲進度快照（僅供參考）；匯入還原地圖與村民位置，信仰/任務不還原'}:undefined;
+  return JSON.stringify({version:1,game:gameSnap,
     map:{size:mapParams.size,amplitude:mapParams.amplitude,hills:mapParams.hills,seed:mapParams.seed,
       waterLevel:mapParams.waterLevel,palette:mapParams.palette,terrainType:mapParams.terrainType,
       sculpt:serializeSculpt(),paint:serializePaint(),scatter:mapParams.scatter,
       scatterSeed:mapParams.scatterSeed,timeOfDay:mapParams.timeOfDay,
       weather:mapParams.weather||'clear',fog:mapParams.fog!=null?mapParams.fog:0.35,
-      snap:mapParams.snap||0,quality:mapParams.quality||'high',layers:mapParams.layers||{},
-      plaza:mapParams.plaza!==false,layerN:SCULPT_N,biome:mapParams.biome||null,
-      roads:(mapParams.roads||[]).map(function(rd){var o={kind:rd.kind,w:rd.w,
-        pts:rd.pts.map(function(p){return[+p[0].toFixed(2),+p[1].toFixed(2)];})};if(rd.loop)o.loop=true;return o;})},
+      snap:mapParams.snap||0,quality:mapParams.quality||'high',layers:mapParams.layers||{}},
     objects:Array.from(objects.values()).map(function(rec){
       var o={type:rec.type,params:rec.params,pos:[+rec.x.toFixed(2),+rec.z.toFixed(2)],
         rotDeg:Math.round(rec.rot),scale:+rec.scale.toFixed(3)};
@@ -3036,10 +2973,7 @@ function serializeV2(){
       sculpt:serializeSculpt(),paint:serializePaint(),scatter:mapParams.scatter,
       scatterSeed:mapParams.scatterSeed,timeOfDay:mapParams.timeOfDay,
       weather:mapParams.weather||'clear',fog:mapParams.fog!=null?mapParams.fog:0.35,
-      snap:mapParams.snap||0,quality:mapParams.quality||'high',layers:mapParams.layers||{},
-      plaza:mapParams.plaza!==false,layerN:SCULPT_N,biome:mapParams.biome||null,
-      roads:(mapParams.roads||[]).map(function(rd){var o={kind:rd.kind,w:rd.w,
-        pts:rd.pts.map(function(p){return[+p[0].toFixed(2),+p[1].toFixed(2)];})};if(rd.loop)o.loop=true;return o;})},
+      snap:mapParams.snap||0,quality:mapParams.quality||'high',layers:mapParams.layers||{}},
     terrain:{heightmap:heightmap,waterLevel:mapParams.waterLevel},
     objects:Array.from(objects.values()).map(function(rec){
       var o={id:rec.id,category:CAT_EN[SCHEMAS[rec.type].cat]||'prop',subtype:rec.type,
@@ -3076,10 +3010,6 @@ function restore(json){
   mapParams.layers=Object.assign({'建築':true,'花草':true,'人物':true,'載具':true,'道具':true,'散佈':true},data.map.layers||{});
   if(!PALETTES[mapParams.palette])mapParams.palette='meadow';
   if(!TERRAIN_TYPES[mapParams.terrainType])mapParams.terrainType='hills';
-  if(!Array.isArray(mapParams.roads))mapParams.roads=[];
-  mapParams.roads=mapParams.roads.filter(function(rd){return rd&&Array.isArray(rd.pts)&&rd.pts.length>1&&rd.w>0;});
-  if(mapParams.biome&&typeof mapParams.biome!=='object')mapParams.biome=null;
-  setLayerRes(data.map.layerN||65);
   if(['clear','rain','snow'].indexOf(mapParams.weather)<0)mapParams.weather='clear';
   loadSculpt(data.map.sculpt);
   loadPaint(data.map.paint);
@@ -3093,7 +3023,7 @@ function restore(json){
       {hidden:o.hidden,locked:o.locked,name:o.name});
   });
   buildScatter();applyLayers();applyWeather();applyQuality();renderMapTab();select(null);
-  if(mode==='brush')switchTab('brush');else if($('tabWorld').hidden)switchTab('map');
+  if(mode==='brush')switchTab('brush');else switchTab('map');
   updateStats();
 }
 var lastSavedSnapshot='';
@@ -3131,7 +3061,7 @@ function loadVillage(){
     grid:mapParams.grid,shadows:mapParams.shadows,weather:'clear',fog:0.35,snap:mapParams.snap||0,
     quality:mapParams.quality||'high',
     layers:{'建築':true,'花草':true,'人物':true,'載具':true,'道具':true,'散佈':true}};
-  setLayerRes(65);clearSculpt();clearPaint();applyWeather();
+  clearSculpt();clearPaint();applyWeather();
   clearObjects();nextId=1;buildTerrain();
   var main=addObject('house',{floors:2,roofType:'gable',seed:42},-11,-7,24,1);
   addObject('house',{floors:3,roofType:'hip',wallColor:'#f0e2cc',roofColor:'#3f6d8e',seed:17},10.5,-10.5,-22,1);
@@ -3169,7 +3099,7 @@ var TERRAIN_PALETTES={
   mountains:['snow','meadow','cyber'],canyon:['desert','autumn','cyber'],
   island:['meadow','desert','cyber'],volcano:['cyber','autumn','desert'],
   basin:['meadow','autumn','snow'],plateau:['desert','meadow','autumn'],
-  dunes:['desert','desert','autumn'],alpine:['meadow','autumn','snow']
+  dunes:['desert','desert','autumn']
 };
 function randomMap(){
   var tkeys=Object.keys(TERRAIN_TYPES);
@@ -3179,7 +3109,6 @@ function randomMap(){
   mapParams.palette=pals[Math.floor(Math.random()*pals.length)];
   mapParams.hills=3+Math.floor(Math.random()*8);
   applyTerrainPreset(type,true);
-  mapParams.roads=[];mapParams.biome=null;mapParams.plaza=true;
   clearSculpt();clearPaint();
   var sparse=(type==='dunes'||type==='mountains'||type==='canyon');
   mapParams.scatter={tree:sparse?Math.round(Math.random()*30):30+Math.round(Math.random()*60),
@@ -3196,8 +3125,7 @@ $('btnRandomMap').addEventListener('click',randomMap);
 $('btnDownloadProject').addEventListener('click',downloadProject);
 $('btnScreenshot').addEventListener('click',downloadScreenshot);
 $('btnExportV2').addEventListener('click',function(){download('map-v2.json',serializeV2());toast('已下載 map-v2.json（規格書格式）');});
-$('btnExportGlb').addEventListener('click',function(){exportGLB(false);});
-$('btnExportGlbInst').addEventListener('click',function(){exportGLB(true);});
+$('btnExportGlb').addEventListener('click',exportGLB);
 $('btnImportGlb').addEventListener('click',function(){$('fileGlb').click();});
 $('fileGlb').addEventListener('change',function(e){
   var f=e.target.files[0];if(f)importGLBFile(f);e.target.value='';
@@ -3237,7 +3165,6 @@ function generateVillage(seed){
   mapParams.scatter={tree:38,rock:16,crystal:5,flower:55};
   mapParams.scatterSeed=Math.floor(rng()*100000);
   mapParams.weather='clear';
-  mapParams.roads=[];mapParams.biome=null;mapParams.plaza=true;
   clearSculpt();clearPaint();
   clearObjects();nextId=1;
   buildTerrain();
@@ -3375,12 +3302,6 @@ function drawMinimap(){
     ctx.fillStyle='#'+col.getHexString();
     ctx.fillRect(i*cell,j*cell,cell+1,cell+1);
   }
-  (mapParams.roads||[]).forEach(function(rd){
-    ctx.strokeStyle=rd.kind==='trail'?'#c9a46a':rd.kind==='stream'?'#5fb3d4':'#d8d2c4';ctx.lineWidth=Math.max(1,rd.w/size*W);
-    ctx.lineJoin='round';ctx.beginPath();
-    rd.pts.forEach(function(p,i){var px=(p[0]/size+0.5)*W,py=(p[1]/size+0.5)*H;if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);});
-    ctx.stroke();
-  });
   objects.forEach(function(rec){
     if(!recVisible(rec))return;
     var px=(rec.x/size+0.5)*W,py=(rec.z/size+0.5)*H;
@@ -3418,15 +3339,13 @@ function downloadScreenshot(){
 }
 
 /* ---------------- GLB export / import (simplified, self-contained) ---------------- */
-function exportGLB(instancing){
-  instancing=instancing===true;
+function exportGLB(){
   scene.updateMatrixWorld(true);
   var roots=[],scopeName;
   var recs=selectedRecs();
   if(recs.length){roots=recs.map(function(r){return r.group;});scopeName='已選 '+recs.length+' 個物件';}
-  else{roots=[terrainMesh,waterMesh,scatterGroup,objectsGroup,kitGroup,roadsGroup].filter(Boolean);scopeName='全場景';}
-  kitFlush();
-  var instNodes=0,instCount=0,binParts=[],binLen=0,bufferViews=[],accessors=[],materials=[],matIndex={},meshes=[],nodes=[];
+  else{roots=[terrainMesh,waterMesh,scatterGroup,objectsGroup].filter(Boolean);scopeName='全場景';}
+  var binParts=[],binLen=0,bufferViews=[],accessors=[],materials=[],matIndex={},meshes=[],nodes=[];
   function pushBin(arr){
     var bytes=new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength);
     var pad=(4-(binLen%4))%4;
@@ -3436,14 +3355,14 @@ function exportGLB(instancing){
     return bufferViews.length-1;
   }
   function addAccessor(arr,compType,type,minMax){
-    var acc={bufferView:pushBin(arr),componentType:compType,count:arr.length/({SCALAR:1,VEC3:3,VEC4:4}[type]),type:type};
+    var acc={bufferView:pushBin(arr),componentType:compType,count:arr.length/(type==='VEC3'?3:1),type:type};
     if(minMax){acc.min=minMax[0];acc.max=minMax[1];}
     accessors.push(acc);return accessors.length-1;
   }
-  function materialFor(mat,vertexColors,tint){
-    var key=mat.uuid+'|'+(vertexColors?1:0)+'|'+(tint?tint.getHexString():'');
+  function materialFor(mat,vertexColors){
+    var key=mat.uuid+'|'+(vertexColors?1:0);
     if(matIndex[key]!=null)return matIndex[key];
-    var c=tint||mat.color||new THREE.Color(1,1,1);
+    var c=mat.color||new THREE.Color(1,1,1);
     var m={pbrMetallicRoughness:{
         baseColorFactor:[c.r,c.g,c.b,mat.opacity!=null?mat.opacity:1],
         metallicFactor:mat.metalness||0,roughnessFactor:mat.roughness!=null?mat.roughness:0.85}};
@@ -3457,7 +3376,7 @@ function exportGLB(instancing){
     return matIndex[key];
   }
   var v=new THREE.Vector3(),nm=new THREE.Matrix3();
-  function addMesh(geo,mat,matrix,name,tint,meshOnly){
+  function addMesh(geo,mat,matrix,name){
     var posAttr=geo.attributes.position;if(!posAttr)return;
     var count=posAttr.count;
     var positions=new Float32Array(count*3),normals=new Float32Array(count*3);
@@ -3486,16 +3405,10 @@ function exportGLB(instancing){
       }
       attrs.COLOR_0=addAccessor(colors,5126,'VEC3');
     }
-    var prim={attributes:attrs,indices:addAccessor(idx,5125,'SCALAR'),material:materialFor(mat,vertexColors,tint)};
+    var prim={attributes:attrs,indices:addAccessor(idx,5125,'SCALAR'),material:materialFor(mat,vertexColors)};
     meshes.push({name:name||'mesh',primitives:[prim]});
-    if(meshOnly)return meshes.length-1;
     nodes.push({name:name||'mesh',mesh:meshes.length-1});
   }
-  if(recs.length)recs.forEach(function(rec){
-    (rec.kit||[]).forEach(function(pt){
-      addMesh(pt.bucket.geo,pt.bucket.mat,kitWorld(rec,pt,new THREE.Matrix4()),rec.type+'_'+rec.id,pt.color);
-    });
-  });
   roots.forEach(function(root){
     root.traverse(function(o){
       if(!o.isMesh||!o.geometry)return;
@@ -3505,33 +3418,11 @@ function exportGLB(instancing){
       var oid=o.userData.oid,rec=oid?objects.get(oid):null;
       var name=rec?(rec.type+'_'+rec.id):(o.name||'mesh');
       var mats=Array.isArray(o.material)?o.material:[o.material];
-      if(o.isInstancedMesh&&instancing){
-        // one mesh + one node per (shape, colour) carrying the instance transforms (EXT_mesh_gpu_instancing)
-        var groupsByColor=new Map(),m4=new THREE.Matrix4(),cc=new THREE.Color();
-        var pv=new THREE.Vector3(),qv=new THREE.Quaternion(),sv=new THREE.Vector3();
-        for(var gi=0;gi<o.count;gi++){
-          o.getMatrixAt(gi,m4);if(Math.abs(m4.determinant())<1e-12)continue;
-          var ck=o.instanceColor?(o.getColorAt(gi,cc),cc.getHexString()):'-';
-          if(!groupsByColor.has(ck))groupsByColor.set(ck,{tint:o.instanceColor?cc.clone():null,ms:[]});
-          groupsByColor.get(ck).ms.push(new THREE.Matrix4().multiplyMatrices(o.matrixWorld,m4));
-        }
-        groupsByColor.forEach(function(gr,ck){
-          var mi=addMesh(o.geometry,mats[0],new THREE.Matrix4(),(o.name||'inst')+'_'+ck,gr.tint,true);
-          var T=new Float32Array(gr.ms.length*3),Rq=new Float32Array(gr.ms.length*4),S=new Float32Array(gr.ms.length*3);
-          gr.ms.forEach(function(mm,k){mm.decompose(pv,qv,sv);
-            T.set([pv.x,pv.y,pv.z],k*3);Rq.set([qv.x,qv.y,qv.z,qv.w],k*4);S.set([sv.x,sv.y,sv.z],k*3);});
-          nodes.push({name:(o.name||'inst')+'_'+ck,mesh:mi,extensions:{EXT_mesh_gpu_instancing:{attributes:{
-            TRANSLATION:addAccessor(T,5126,'VEC3'),ROTATION:addAccessor(Rq,5126,'VEC4'),SCALE:addAccessor(S,5126,'VEC3')}}}});
-          instNodes++;instCount+=gr.ms.length;
-        });
-      }else if(o.isInstancedMesh){
-        var im=new THREE.Matrix4(),tint=new THREE.Color(),kb=o.userData.kit;
+      if(o.isInstancedMesh){
+        var im=new THREE.Matrix4();
         for(var i=0;i<o.count;i++){
           o.getMatrixAt(i,im);
-          if(Math.abs(im.determinant())<1e-12)continue; // hidden kit instance
-          if(o.instanceColor)o.getColorAt(i,tint);
-          var iname=kb&&kb.owners[i]?kb.owners[i].rec.type+'_'+kb.owners[i].rec.id:name+'_inst'+i;
-          addMesh(o.geometry,mats[0],new THREE.Matrix4().multiplyMatrices(o.matrixWorld,im),iname,o.instanceColor?tint.clone():null);
+          addMesh(o.geometry,mats[0],new THREE.Matrix4().multiplyMatrices(o.matrixWorld,im),name+'_inst'+i);
         }
       }else{
         addMesh(o.geometry,mats[0],o.matrixWorld,name);
@@ -3543,7 +3434,6 @@ function exportGLB(instancing){
     scene:0,scenes:[{nodes:nodes.map(function(_,i){return i;})}],
     nodes:nodes,meshes:meshes,materials:materials,accessors:accessors,bufferViews:bufferViews,
     buffers:[{byteLength:binLen}]};
-  if(instNodes)gltf.extensionsUsed=['EXT_mesh_gpu_instancing'];
   var jsonBytes=new TextEncoder().encode(JSON.stringify(gltf));
   var jsonPad=(4-(jsonBytes.length%4))%4;
   var binPad=(4-(binLen%4))%4;
@@ -3558,10 +3448,10 @@ function exportGLB(instancing){
   binParts.forEach(function(part){out.set(part,off);off+=part.byteLength;});
   var blob=new Blob([out],{type:'model/gltf-binary'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=(recs.length?'selected-objects':'map-scene')+(instancing?'-instanced':'')+'.glb';
+  a.download=recs.length?'selected-objects.glb':'map-scene.glb';
   document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
-  toast('已匯出 GLB（'+scopeName+'，'+meshes.length+' 個 mesh'+(instNodes?'，'+instNodes+' 個實例化節點共 '+instCount.toLocaleString()+' 個 instance':'')+'，Y 朝上/公尺）');
+  toast('已匯出 GLB（'+scopeName+'，'+meshes.length+' 個 mesh，Y 朝上/公尺）');
 }
 function importGLBFile(file){
   if(file.size>25*1024*1024){toast('GLB 超過 25MB，原型匯入上限 25MB');return;}
@@ -3761,6 +3651,1154 @@ $('btnCopySpec').addEventListener('click',function(){copyText(specText,'完整�
 $('btnDownloadSpec').addEventListener('click',function(){download('THREEJS_MAP_EDITOR_SPEC.md',specText,'text/markdown');toast('已下載規格書 SPEC.md');});
 $('btnCopyPrompt').addEventListener('click',function(){copyText(promptText,'啟動 Prompt 已複製');});
 
+/* ================================================================
+   世界畫筆 WORLD PAINTER — game mode
+   Shares the editor's map state: villagers are human objects,
+   cottages are house objects, brushes paint the same objects.
+   ================================================================ */
+var appMode='editor',lastEditorMode='place';
+var SEASONS=[
+  {id:'spring',label:'春',palette:'meadow',weather:'clear',timeOfDay:0.38},
+  {id:'summer',label:'夏',palette:'meadow',weather:'clear',timeOfDay:0.44},
+  {id:'autumn',label:'秋',palette:'autumn',weather:'clear',timeOfDay:0.4},
+  {id:'winter',label:'冬',palette:'snow',weather:'snow',timeOfDay:0.36}
+];
+var GAME_BRUSHES=[
+  {id:'raise',label:'隆起',icon:'mountain',cost:7,per:'s'},
+  {id:'lower',label:'凹陷',icon:'valley',cost:7,per:'s'},
+  {id:'forest',label:'森林',icon:'forest',cost:6,per:'stamp'},
+  {id:'flower',label:'花草',icon:'flower',cost:3,per:'stamp'},
+  {id:'rock',label:'岩石',icon:'rock',cost:4,per:'stamp'},
+  {id:'rain',label:'降雨',icon:'rain',cost:9,per:'s'},
+  {id:'flatten',label:'整平',icon:'flatten',cost:5,per:'s'},
+  {id:'road',label:'道路',icon:'flatten',cost:2,per:'stamp'},
+  {id:'village',label:'村莊',icon:'village',cost:60,per:'stamp'},
+  {id:'eraseBrush',label:'清除',icon:'eraser',cost:1,per:'stamp'}
+];
+function gameBrushDef(id){return GAME_BRUSHES.filter(function(b){return b.id===id;})[0]||null;}
+var game={
+  started:false,ended:false,sandbox:false,difficulty:'normal',difficultySel:'normal',
+  faith:140,happiness:70,elapsed:0,paused:false,speed:1,soundOn:true,
+  villagers:[],seasonIdx:0,seasonTimer:90,wintersSurvived:0,
+  questIdx:0,questHoldTimer:0,waterBase:0.55,waterBonus:0,disasterOffset:0,
+  disaster:{phase:'none',type:null,timer:0,nextAt:150,data:null},
+  fires:[],houseCount:0,vegCount:0,treeCount:0,popCap:0,greenBonus:0,
+  attractTimer:0,leaveTimer:0,respawnTimer:0,denyAt:0,bannerTimer:0,bannerSticky:false,
+  hudTimer:0,questTimer:0,countTimer:0,waterCandTimer:0,waterCandidates:[],rainRefreshAt:0
+};
+function gameActive(){return appMode==='game'&&game.started&&!game.ended;}
+function diffCfg(){return game.difficulty==='easy'
+  ?{faith:210,decay:0.65,income:1.25,disasterMin:190,disasterMax:260,firstDisaster:210}
+  :{faith:140,decay:1,income:1,disasterMin:115,disasterMax:175,firstDisaster:155};}
+
+/* ---- tiny WebAudio sfx ---- */
+var audioCtx=null;
+function ensureAudio(){
+  if(!game.soundOn)return;
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+  }catch(e){/* audio unavailable */}
+}
+function beep(freq,dur,delay,type,gain){
+  if(!game.soundOn||!audioCtx)return;
+  try{
+    var t0=audioCtx.currentTime+(delay||0);
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(freq,t0);
+    g.gain.setValueAtTime(gain||0.08,t0);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g);g.connect(audioCtx.destination);
+    o.start(t0);o.stop(t0+dur+0.02);
+  }catch(e){/* ignore */}
+}
+function sfx(name){
+  if(!game.soundOn)return;
+  ensureAudio();if(!audioCtx)return;
+  if(name==='click')beep(660,0.07,0,'triangle',0.05);
+  else if(name==='quest'){beep(523,0.14,0,'triangle',0.09);beep(659,0.14,0.12,'triangle',0.09);beep(784,0.22,0.24,'triangle',0.1);}
+  else if(name==='warn'){beep(196,0.22,0,'sawtooth',0.06);beep(196,0.22,0.3,'sawtooth',0.06);}
+  else if(name==='disaster'){beep(147,0.4,0,'sawtooth',0.08);beep(110,0.5,0.18,'sawtooth',0.08);}
+  else if(name==='deny')beep(160,0.12,0,'square',0.045);
+  else if(name==='spawn'){beep(880,0.12,0,'sine',0.07);beep(1175,0.16,0.1,'sine',0.06);}
+  else if(name==='cottage'){beep(392,0.12,0,'triangle',0.08);beep(523,0.18,0.1,'triangle',0.08);}
+  else if(name==='victory'){[523,659,784,1047,784,1047].forEach(function(f,i){beep(f,0.24,i*0.16,'triangle',0.1);});}
+  else if(name==='defeat'){beep(330,0.3,0,'triangle',0.08);beep(262,0.3,0.28,'triangle',0.08);beep(196,0.5,0.56,'triangle',0.08);}
+}
+
+/* ---- mode switch ---- */
+function setAppMode(m){
+  if(m===appMode&&game.started)return;
+  if(walkMode)exitWalk();
+  if(m==='game'){
+    lastEditorMode=mode;
+    appMode='game';
+    document.body.classList.add('game-mode');
+    brush.type=gameBrushDef(brush.type)?brush.type:'forest';
+    setMode('brush');renderBrushTab();
+    syncVillagers();
+    if(game.started&&game.disaster.phase==='none')
+      game.waterBase=mapParams.waterLevel-game.waterBonus-game.disasterOffset;
+    syncGameBrushBar();updateGameHud();
+    $('startOverlay').classList.toggle('show',!game.started);
+    $('btnContinueGame').hidden=!game.started;
+  }else{
+    appMode='editor';
+    document.body.classList.remove('game-mode');
+    $('startOverlay').classList.remove('show');
+    $('endOverlay').classList.remove('show');
+    $('gameSettings').classList.remove('show');
+    $('gameBanner').classList.remove('show');
+    game.villagers.forEach(function(v){
+      v.icon.visible=false;
+      if(v.rec.anim)v.rec.anim.pose='idle'; // time freezes in the editor
+    });
+    setMode(lastEditorMode||'place');
+    renderMapTab();
+  }
+  $('modeGameBtn').classList.toggle('active',appMode==='game');
+  $('modeEditorBtn').classList.toggle('active',appMode==='editor');
+  resize();
+}
+
+/* ---- game brush bar & faith costs ---- */
+function buildGameBrushBar(){
+  var bar=$('gameBrushBar');bar.innerHTML='';
+  GAME_BRUSHES.forEach(function(b){
+    var btn=document.createElement('button');btn.type='button';btn.className='gbrush';
+    btn.dataset.gbrush=b.id;
+    btn.title=b.label+'筆刷 · 成本 '+b.cost+' 信仰'+(b.per==='s'?'/秒':'/下');
+    btn.innerHTML=icon(b.icon)+'<span>'+b.label+'</span><small>'+b.cost+(b.per==='s'?'/秒':'')+'</small>';
+    btn.addEventListener('click',function(){
+      ensureAudio();sfx('click');
+      brush.type=b.id;
+      if(b.id==='road')paintIndex=7;
+      setMode('brush');renderBrushTab();syncGameBrushBar();
+      if(gameActive()&&!game.sandbox&&game.faith<b.cost)gameDenyBrush(true);
+    });
+    bar.appendChild(btn);
+  });
+  var rw=document.createElement('div');rw.className='gbrush-radius';
+  rw.innerHTML='<span>筆刷大小</span>';
+  var slider=document.createElement('input');
+  slider.type='range';slider.min='2';slider.max='22';slider.step='0.5';slider.value=brush.radius;
+  slider.id='gameBrushRadius';slider.setAttribute('aria-label','筆刷大小');
+  slider.addEventListener('input',function(){brush.radius=parseFloat(slider.value);});
+  rw.appendChild(slider);bar.appendChild(rw);
+}
+function syncGameBrushBar(){
+  document.querySelectorAll('#gameBrushBar .gbrush').forEach(function(btn){
+    var def=gameBrushDef(btn.dataset.gbrush);
+    btn.classList.toggle('active',brush.type===btn.dataset.gbrush);
+    var cant=gameActive()&&!game.sandbox&&def&&game.faith<def.cost;
+    btn.classList.toggle('cant',!!cant);
+    btn.setAttribute('aria-disabled',cant?'true':'false');
+  });
+  var slider=$('gameBrushRadius');
+  if(slider&&parseFloat(slider.value)!==brush.radius)slider.value=brush.radius;
+}
+function gameCanAffordBrush(){
+  if(!gameActive()||game.sandbox)return true;
+  var def=gameBrushDef(brush.type);
+  if(!def)return true;
+  if(def.per==='s')return game.faith>0;
+  return game.faith>=def.cost;
+}
+function gameChargeBrush(){
+  if(!gameActive()||game.sandbox)return;
+  var def=gameBrushDef(brush.type);
+  if(def&&def.per==='stamp')game.faith=Math.max(0,game.faith-def.cost);
+}
+function gameDenyBrush(force){
+  if(!gameActive()||game.sandbox)return;
+  var now=performance.now();
+  var el=$('hudFaith');el.classList.add('flash');
+  setTimeout(function(){el.classList.remove('flash');},450);
+  if(force||now-game.denyAt>2600){
+    game.denyAt=now;
+    var def=gameBrushDef(brush.type);
+    toast('信仰不足：'+(def?def.label+'筆刷需要 '+def.cost+' 信仰':'')+'。讓村民更幸福就能產出信仰。');
+    sfx('deny');
+  }
+  syncGameBrushBar();
+}
+function gameTerrainTick(dt){
+  if(!gameActive()||game.sandbox)return true;
+  var def=gameBrushDef(brush.type);
+  var rate=def?def.cost:6;
+  if(game.faith<=0){gameDenyBrush();return false;}
+  game.faith=Math.max(0,game.faith-rate*dt);
+  return true;
+}
+
+/* ---- village brush: cottage on flattened land ---- */
+var cottageMsgAt=0;
+function flattenArea(cx,cz,radius,targetH,strength){
+  var n=SCULPT_N,size=mapParams.size,cell=size/(n-1),changed=false;
+  var i0=Math.max(0,Math.floor((cx-radius)/cell+(n-1)/2));
+  var i1=Math.min(n-1,Math.ceil((cx+radius)/cell+(n-1)/2));
+  var j0=Math.max(0,Math.floor((cz-radius)/cell+(n-1)/2));
+  var j1=Math.min(n-1,Math.ceil((cz+radius)/cell+(n-1)/2));
+  for(var j=j0;j<=j1;j++)for(var i=i0;i<=i1;i++){
+    var wx=(i/(n-1)-0.5)*size,wz=(j/(n-1)-0.5)*size;
+    var dist=Math.hypot(wx-cx,wz-cz);
+    if(dist>radius)continue;
+    var w=0.5+0.5*Math.cos(Math.PI*dist/radius);w=w*w*(3-2*w);
+    var idx=j*n+i,cur=baseHeightAt(wx,wz)+sculptData[idx];
+    var delta=(targetH-cur)*(strength||0.85)*w;
+    if(Math.abs(delta)>0.002){sculptData[idx]=clamp(sculptData[idx]+delta,-9,11);changed=true;}
+  }
+  if(changed)terrainSurfaceDirty=true;
+  return changed;
+}
+function placeCottage(pt){
+  function refuse(msg){
+    var now=performance.now();
+    if(now-cottageMsgAt>2600){cottageMsgAt=now;toast(msg);}
+    return false;
+  }
+  var h=heightAt(pt.x,pt.z);
+  if(h<mapParams.waterLevel+0.35)return refuse('小屋要蓋在陸地上，離水邊遠一點。');
+  if(slopeAt(pt.x,pt.z)>0.85)return refuse('這裡太陡了，先用整平筆刷整地再蓋小屋。');
+  var tooClose=false;
+  objects.forEach(function(rec){
+    var cat=SCHEMAS[rec.type].cat;
+    if(cat!=='建築')return;
+    var need=rec.type==='house'?9:7.5;
+    if(Math.hypot(rec.x-pt.x,rec.z-pt.z)<need)tooClose=true;
+  });
+  if(tooClose)return refuse('離其他建築太近了，換個位置蓋小屋。');
+  flattenArea(pt.x,pt.z,5.6,h,0.9);
+  paintCells(pt,3.4,8,false);
+  var wallPool=['#e8dcc8','#f0e2cc','#e5d3b3','#f7e8d8','#dfe8ee'];
+  var roofPool=['#b3543f','#3f6d8e','#2e7d6b','#8a5f3c','#7a4a2f'];
+  var rot=Math.atan2(-pt.x,-pt.z)*180/Math.PI+(Math.random()-0.5)*24;
+  addObject('house',{width:4.4+Math.random()*1.1,depth:4+Math.random()*0.9,floors:1,
+    roofType:Math.random()<0.75?'gable':'hip',roofHeight:1.5+Math.random()*0.7,litRatio:0.65,
+    wallColor:wallPool[Math.floor(Math.random()*wallPool.length)],
+    roofColor:roofPool[Math.floor(Math.random()*roofPool.length)],
+    chimney:Math.random()<0.7,seed:Math.floor(Math.random()*100000)},
+    pt.x,pt.z,Math.round(rot),1);
+  refreshCounts();
+  if(gameActive()){sfx('cottage');toast('小屋落成！人口上限 '+game.popCap+'（小屋 '+game.houseCount+' 間 × 3）');}
+  return true;
+}
+
+/* ---- rain brush visuals ---- */
+var rainPoints=null,rainOffsets=null;
+function ensureRainVisual(){
+  if(rainPoints)return;
+  var count=420,pos=new Float32Array(count*3);
+  rainOffsets=new Float32Array(count*3);
+  for(var i=0;i<count;i++){
+    var a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random());
+    rainOffsets[i*3]=Math.cos(a)*d;
+    rainOffsets[i*3+1]=Math.random();
+    rainOffsets[i*3+2]=Math.sin(a)*d;
+  }
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  rainPoints=new THREE.Points(geo,new THREE.PointsMaterial({color:0x9fd4f2,size:0.22,
+    transparent:true,opacity:0.75,depthWrite:false}));
+  rainPoints.frustumCulled=false;rainPoints.visible=false;
+  scene.add(rainPoints);
+}
+function updateRainVisual(dt){
+  ensureRainVisual();
+  var active=painting&&brush.type==='rain'&&paintPoint&&!(appMode==='game'&&(!game.started||game.ended));
+  rainPoints.visible=!!active;
+  if(!active)return;
+  var pos=rainPoints.geometry.attributes.position;
+  var groundY=heightAt(paintPoint.x,paintPoint.z);
+  for(var i=0;i<pos.count;i++){
+    rainOffsets[i*3+1]-=dt*1.5;
+    if(rainOffsets[i*3+1]<0)rainOffsets[i*3+1]+=1;
+    pos.setXYZ(i,
+      paintPoint.x+rainOffsets[i*3]*brush.radius,
+      groundY+0.3+rainOffsets[i*3+1]*13,
+      paintPoint.z+rainOffsets[i*3+2]*brush.radius);
+  }
+  pos.needsUpdate=true;
+}
+/* ---- villagers ---- */
+var VILLAGER_NAMES=['阿青','小滿','阿石','小葵','阿海','小雪','阿木','小星','阿禾','小雨',
+  '阿山','小月','阿風','小桃','阿泉','小雲','阿田','小露','阿松','小荷',
+  '阿岩','小梅','阿浪','小菊','阿穗','小霜','阿林','小燕','阿舟','小楓'];
+var needIconTex={};
+function makeNeedIcon(kind){
+  if(needIconTex[kind])return needIconTex[kind];
+  var c=document.createElement('canvas');c.width=c.height=96;
+  var x=c.getContext('2d');
+  x.beginPath();x.arc(48,48,40,0,Math.PI*2);
+  x.fillStyle='rgba(255,252,244,0.94)';x.fill();
+  x.lineWidth=5;x.strokeStyle='rgba(28,42,36,0.75)';x.stroke();
+  if(kind==='food'){
+    x.beginPath();x.arc(48,56,20,0,Math.PI*2);x.fillStyle='#d94f3d';x.fill();
+    x.strokeStyle='#6b4a2f';x.lineWidth=5;
+    x.beginPath();x.moveTo(48,38);x.quadraticCurveTo(50,28,56,24);x.stroke();
+    x.beginPath();x.ellipse(62,30,10,5.5,-0.6,0,Math.PI*2);x.fillStyle='#4e9a4e';x.fill();
+  }else if(kind==='water'){
+    x.beginPath();x.moveTo(48,20);
+    x.bezierCurveTo(48,20,28,48,28,60);x.arc(48,60,20,Math.PI,0,true);
+    x.bezierCurveTo(68,48,48,20,48,20);
+    x.fillStyle='#3d9db8';x.fill();
+    x.beginPath();x.arc(40,58,6,0,Math.PI*2);x.fillStyle='rgba(255,255,255,0.55)';x.fill();
+  }else if(kind==='rest'){
+    x.beginPath();x.arc(52,48,24,Math.PI*0.35,Math.PI*1.65,false);
+    x.arc(64,40,19,Math.PI*1.5,Math.PI*0.5,true);x.closePath();
+    x.fillStyle='#f2b134';x.fill();
+  }else{ // alert
+    x.fillStyle='#d94f3d';
+    x.fillRect(42,24,12,34);
+    x.beginPath();x.arc(48,70,7,0,Math.PI*2);x.fill();
+  }
+  var tex=new THREE.CanvasTexture(c);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  needIconTex[kind]=tex;return tex;
+}
+function makeVillagerIcon(){
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:makeNeedIcon('food'),depthTest:false,transparent:true}));
+  sp.scale.set(1.05,1.05,1);sp.renderOrder=8;sp.visible=false;
+  scene.add(sp);return sp;
+}
+var VEG_TYPES={tree:1,pine:1,flower:1,grass:1,mushroom:1};
+function refreshCounts(){
+  var houses=0,veg=0,trees=0;
+  objects.forEach(function(rec){
+    if(rec.type==='house')houses++;
+    if(VEG_TYPES[rec.type])veg++;
+    if(rec.type==='tree'||rec.type==='pine')trees++;
+  });
+  game.houseCount=houses;game.vegCount=veg;game.treeCount=trees;
+  game.popCap=houses*3;
+  game.greenBonus=clamp(veg/55,0,1)*18+(SEASONS[game.seasonIdx].id==='spring'?3:0);
+}
+function villagerParams(rng){
+  var shirts=['#2e7d6b','#d2691e','#9b7ede','#3f6d8e','#e85d75','#f2b134','#58a447'];
+  var skins=['#e8b48c','#c98a5e','#f0c8a0','#a96f45'];
+  var hairs=['#3a2a20','#26221f','#6b4a2f','#8a8f8a'];
+  return{pose:'idle',height:1.55+rng()*0.3,build:0.85+rng()*0.35,
+    shirt:shirts[Math.floor(rng()*shirts.length)],
+    pants:['#3c4a63','#5d4a36','#37474f'][Math.floor(rng()*3)],
+    skin:skins[Math.floor(rng()*skins.length)],
+    hairColor:hairs[Math.floor(rng()*hairs.length)],
+    hairStyle:['cap','hat','long','mohawk','cap'][Math.floor(rng()*5)],
+    seed:Math.floor(rng()*100000)};
+}
+function adoptVillager(rec){
+  var idx=game.villagers.length;
+  var v={rec:rec,name:VILLAGER_NAMES[idx%VILLAGER_NAMES.length],
+    needs:{food:72+Math.random()*18,water:72+Math.random()*18,rest:74+Math.random()*18},
+    state:'wander',target:null,targetRec:null,decideTimer:Math.random()*1.2,
+    speed:2.1+Math.random()*0.5,happiness:70,icon:makeVillagerIcon(),iconKind:'',
+    stuckTimer:0,homeRec:null};
+  game.villagers.push(v);
+  return v;
+}
+function spawnVillager(x,z){
+  var rec=addObject('human',villagerParams(Math.random),x,z,Math.round(Math.random()*360-180),1);
+  return adoptVillager(rec);
+}
+function removeVillager(v){
+  scene.remove(v.icon);
+  if(objects.has(v.rec.id))removeObject(v.rec);
+  var i=game.villagers.indexOf(v);
+  if(i>=0)game.villagers.splice(i,1);
+}
+function syncVillagers(){
+  // reconcile with the shared map: editor may have added/removed humans
+  for(var i=game.villagers.length-1;i>=0;i--){
+    if(!objects.has(game.villagers[i].rec.id)){
+      scene.remove(game.villagers[i].icon);
+      game.villagers.splice(i,1);
+    }
+  }
+  var tracked={};
+  game.villagers.forEach(function(v){tracked[v.rec.id]=true;});
+  objects.forEach(function(rec){
+    if(rec.type==='human'&&!tracked[rec.id])adoptVillager(rec);
+  });
+  refreshCounts();
+}
+function findLandPoint(cx,cz,rMin,rMax){
+  for(var i=0;i<16;i++){
+    var a=Math.random()*Math.PI*2,d=rMin+Math.random()*(rMax-rMin);
+    var x=clamp(cx+Math.cos(a)*d,-42,42),z=clamp(cz+Math.sin(a)*d,-42,42);
+    if(heightAt(x,z)>mapParams.waterLevel+0.35&&slopeAt(x,z)<0.75)return{x:x,z:z};
+  }
+  return{x:cx,z:cz};
+}
+function refreshWaterCandidates(){
+  var out=[];
+  for(var r=8;r<=44;r+=4){
+    for(var k=0;k<28;k++){
+      var a=k/28*Math.PI*2,x=Math.cos(a)*r,z=Math.sin(a)*r;
+      var h=heightAt(x,z);
+      if(h>mapParams.waterLevel+0.12&&h<mapParams.waterLevel+1.0&&slopeAt(x,z)<0.9)
+        out.push({x:x,z:z});
+    }
+  }
+  game.waterCandidates=out;
+}
+function nearestOf(list,x,z){
+  var best=null,bd=1e9;
+  list.forEach(function(p){
+    var px=p.x!=null?p.x:p.rec.x,pz=p.z!=null?p.z:p.rec.z;
+    var d=(px-x)*(px-x)+(pz-z)*(pz-z);
+    if(d<bd){bd=d;best=p;}
+  });
+  return best;
+}
+function foodSources(){
+  var out=[];
+  objects.forEach(function(rec){if(VEG_TYPES[rec.type])out.push(rec);});
+  return out;
+}
+function housesList(){
+  var out=[];
+  objects.forEach(function(rec){if(rec.type==='house')out.push(rec);});
+  return out;
+}
+function villagerDecide(v){
+  var rec=v.rec;
+  // flee disasters first
+  var fleeTarget=fleeTargetFor(v);
+  if(fleeTarget){v.state='flee';v.target=fleeTarget;v.targetRec=null;return;}
+  if(v.state==='leave')return;
+  // keep acting until the need is mostly satisfied
+  if((v.state==='eat'&&v.needs.food<92&&v.targetRec&&objects.has(v.targetRec.id))||
+     (v.state==='drink'&&v.needs.water<92&&v.target)||
+     (v.state==='rest'&&v.needs.rest<92&&v.target))return;
+  var urgent=null,lowest=58;
+  ['food','water','rest'].forEach(function(k){
+    if(v.needs[k]<lowest){lowest=v.needs[k];urgent=k;}
+  });
+  v.targetRec=null;
+  if(urgent==='food'){
+    var src=nearestOf(foodSources().map(function(r){return{rec:r,x:r.x,z:r.z};}),rec.x,rec.z);
+    if(src){v.state='seekFood';v.targetRec=src.rec;v.target={x:src.x,z:src.z};return;}
+  }else if(urgent==='water'){
+    if(!game.waterCandidates.length)refreshWaterCandidates();
+    var wp=nearestOf(game.waterCandidates,rec.x,rec.z);
+    if(wp){v.state='seekWater';v.target={x:wp.x,z:wp.z};return;}
+  }else if(urgent==='rest'){
+    var home=nearestOf(housesList().map(function(r){return{rec:r,x:r.x,z:r.z};}),rec.x,rec.z);
+    if(home){
+      v.homeRec=home.rec;
+      var fr=home.rec.rot*Math.PI/180;
+      v.state='seekHome';
+      v.target={x:home.x+Math.sin(fr)*3.6,z:home.z+Math.cos(fr)*3.6};
+      return;
+    }
+    v.state='seekHome';v.target=findLandPoint(0,0,1,5);return; // camp at plaza
+  }
+  // wander near home / plaza
+  v.state='wander';
+  var anchor=v.homeRec&&objects.has(v.homeRec.id)?v.homeRec:{x:0,z:0};
+  v.target=findLandPoint(anchor.x,anchor.z,2,15);
+}
+function fleeTargetFor(v){
+  var rec=v.rec,d=game.disaster;
+  if(d.phase!=='active')return null;
+  if(d.type==='fire'&&game.fires.length){
+    var f=nearestOf(game.fires,rec.x,rec.z);
+    if(f&&Math.hypot(f.x-rec.x,f.z-rec.z)<13){
+      var dx=rec.x-f.x,dz=rec.z-f.z,len=Math.hypot(dx,dz)||1;
+      return findLandPoint(rec.x+dx/len*13,rec.z+dz/len*13,0,6);
+    }
+  }
+  if(d.type==='flood'&&heightAt(rec.x,rec.z)<mapParams.waterLevel+0.55){
+    var best=null,bh=-1e9;
+    for(var i=0;i<14;i++){
+      var p=findLandPoint(rec.x,rec.z,4,16),h=heightAt(p.x,p.z);
+      if(h>bh){bh=h;best=p;}
+    }
+    return best;
+  }
+  return null;
+}
+function villagerStep(v,dt){
+  var rec=v.rec;
+  if(!v.target)return false;
+  var dx=v.target.x-rec.x,dz=v.target.z-rec.z;
+  var dist=Math.hypot(dx,dz);
+  var arriveR=(v.state==='seekFood'||v.state==='eat')?2.3:1.6;
+  if(dist<arriveR)return true;
+  var speed=v.speed*(v.state==='flee'||v.state==='leave'?1.55:1);
+  var heading=Math.atan2(dx,dz);
+  // probe ahead: avoid water, steep slopes and buildings
+  var chosen=null;
+  var tries=[0,0.7,-0.7,1.4,-1.4,2.2,-2.2];
+  for(var i=0;i<tries.length;i++){
+    var hd=heading+tries[i];
+    var px=rec.x+Math.sin(hd)*1.5,pz=rec.z+Math.cos(hd)*1.5;
+    if(Math.abs(px)>45||Math.abs(pz)>45)continue;
+    if(heightAt(px,pz)<mapParams.waterLevel+0.1)continue;
+    if(slopeAt(px,pz)>1.05)continue;
+    var blocked=false;
+    objects.forEach(function(o){
+      if(blocked||SCHEMAS[o.type].cat!=='建築')return;
+      if(Math.hypot(o.x-px,o.z-pz)<o.footprint*o.scale*0.82)blocked=true;
+    });
+    if(blocked)continue;
+    chosen=hd;break;
+  }
+  if(chosen==null){
+    v.stuckTimer+=dt;
+    if(v.stuckTimer>1.2){
+      v.stuckTimer=0;
+      if(v.state==='leave'){toast(v.name+' 離開了村莊…');removeVillager(v);return false;}
+      v.target=findLandPoint(rec.x,rec.z,3,12);v.state='wander';
+    }
+    return false;
+  }
+  v.stuckTimer=0;
+  var step=Math.min(dist,speed*dt);
+  rec.x+=Math.sin(chosen)*step;
+  rec.z+=Math.cos(chosen)*step;
+  var targetRot=chosen*180/Math.PI;
+  var diff=((targetRot-rec.rot+540)%360)-180;
+  rec.rot+=clamp(diff,-260*dt,260*dt);
+  placeGroup(rec);
+  return dist-step<arriveR;
+}
+function updateVillagers(dt){
+  var cfg=diffCfg(),season=SEASONS[game.seasonIdx].id;
+  var drought=game.disaster.phase==='active'&&game.disaster.type==='drought';
+  var foodDecay=0.42*cfg.decay*(season==='winter'?2:1)*(drought?2:1)*(season==='spring'?0.8:1);
+  var waterDecay=0.55*cfg.decay*(season==='summer'?1.25:1);
+  var restDecay=0.33*cfg.decay;
+  game.villagers.slice().forEach(function(v){
+    if(!objects.has(v.rec.id))return;
+    v.needs.food=clamp(v.needs.food-foodDecay*dt,0,100);
+    v.needs.water=clamp(v.needs.water-waterDecay*dt,0,100);
+    v.needs.rest=clamp(v.needs.rest-restDecay*dt,0,100);
+    v.decideTimer-=dt;
+    if(v.decideTimer<=0){v.decideTimer=0.8+Math.random()*0.8;villagerDecide(v);}
+    var arrived=villagerStep(v,dt);
+    if(!objects.has(v.rec.id))return; // left the village mid-step
+    var moving=!!v.target&&!arrived;
+    if(arrived){
+      if(v.state==='seekFood')v.state='eat';
+      else if(v.state==='seekWater')v.state='drink';
+      else if(v.state==='seekHome')v.state='rest';
+      else if(v.state==='leave'){
+        toast(v.name+' 離開了村莊…');
+        removeVillager(v);return;
+      }
+      else if(v.state==='wander'||v.state==='flee'){v.target=null;v.decideTimer=Math.min(v.decideTimer,0.4);}
+    }
+    if(v.state==='eat'){
+      var rate=15*(season==='autumn'?2:season==='spring'?1.3:1);
+      v.needs.food=clamp(v.needs.food+rate*dt,0,100);
+      if(v.needs.food>=95){
+        // grazing consumes small plants sometimes
+        if(v.targetRec&&(v.targetRec.type==='flower'||v.targetRec.type==='grass')&&Math.random()<0.45){
+          removeObject(v.targetRec);refreshCounts();
+        }
+        v.state='wander';v.target=null;v.decideTimer=0.2;
+      }
+    }else if(v.state==='drink'){
+      v.needs.water=clamp(v.needs.water+20*dt,0,100);
+      if(v.needs.water>=95){v.state='wander';v.target=null;v.decideTimer=0.2;}
+    }else if(v.state==='rest'){
+      var hasHome=v.homeRec&&objects.has(v.homeRec.id);
+      v.needs.rest=clamp(v.needs.rest+(hasHome?11:6.5)*dt,0,100);
+      if(v.needs.rest>=95){v.state='wander';v.target=null;v.decideTimer=0.2;}
+    }
+    if(v.rec.anim)v.rec.anim.pose=moving?'walk':'idle';
+    var needsScore=v.needs.food*0.4+v.needs.water*0.35+v.needs.rest*0.25;
+    v.happiness=clamp(needsScore*0.82+game.greenBonus-(v.state==='flee'?18:0),0,100);
+    // overhead icon: most urgent need
+    var kind='';
+    if(v.state==='flee')kind='alert';
+    else{
+      var lowest=45;
+      ['food','water','rest'].forEach(function(k){
+        if(v.needs[k]<lowest){lowest=v.needs[k];kind=k;}
+      });
+    }
+    if(kind!==v.iconKind){
+      v.iconKind=kind;
+      if(kind){v.icon.material.map=makeNeedIcon(kind);v.icon.material.needsUpdate=true;}
+    }
+    v.icon.visible=!!kind&&appMode==='game';
+    if(kind)v.icon.position.set(v.rec.x,heightAt(v.rec.x,v.rec.z)+2.45,v.rec.z);
+  });
+  if(game.villagers.length){
+    var sum=0;
+    game.villagers.forEach(function(v){sum+=v.happiness;});
+    game.happiness=sum/game.villagers.length;
+  }else game.happiness=0;
+}
+/* ---- banner & HUD ---- */
+function showBanner(text,seconds,good){
+  var b=$('gameBanner');
+  b.textContent=text;
+  b.classList.toggle('good',!!good);
+  b.classList.add('show');
+  game.bannerSticky=false;
+  game.bannerTimer=seconds||4;
+}
+function fmtTime(sec){
+  var m=Math.floor(sec/60),s=Math.floor(sec%60);
+  return m+':'+(s<10?'0':'')+s;
+}
+var QUESTS=[
+  {label:'隆起一座山',reward:50,progress:function(){
+    var mx=0;for(var i=0;i<sculptData.length;i++)if(sculptData[i]>mx)mx=sculptData[i];
+    return{cur:Math.min(mx,3.2),target:3.2,text:'山高 '+mx.toFixed(1)+' / 3.2'};}},
+  {label:'種一片森林',reward:60,progress:function(){
+    return{cur:Math.min(game.treeCount,20),target:20,text:'樹木 '+game.treeCount+' / 20'};}},
+  {label:'造一處水源',reward:60,progress:function(){
+    var cells=inlandWaterCells();
+    return{cur:Math.min(cells,16),target:16,text:'內陸水域 '+cells+' / 16（凹陷挖湖或降雨補水）'};}},
+  {label:'建 3 間小屋',reward:80,progress:function(){
+    return{cur:Math.min(game.houseCount,3),target:3,text:'小屋 '+game.houseCount+' / 3'};}},
+  {label:'人口達 10',reward:80,progress:function(){
+    return{cur:Math.min(game.villagers.length,10),target:10,
+      text:'人口 '+game.villagers.length+' / 10（上限 '+game.popCap+'，幸福高會吸引新人）'};}},
+  {label:'度過一個冬天',reward:100,progress:function(){
+    return{cur:SEASONS[game.seasonIdx].id==='winter'?0.6:0.15,target:1,
+      text:'目前'+SEASONS[game.seasonIdx].label+'季，撐到冬天結束'};}},
+  {label:'幸福 80% 維持 30 秒',reward:150,progress:function(){
+    return{cur:Math.min(game.questHoldTimer,30),target:30,
+      text:'幸福 '+Math.round(game.happiness)+'% · 已維持 '+Math.floor(game.questHoldTimer)+' / 30 秒'};}}
+];
+function inlandWaterCells(){
+  var count=0;
+  for(var gx=-20;gx<=20;gx+=3.5)for(var gz=-20;gz<=20;gz+=3.5){
+    if(Math.hypot(gx,gz)>21)continue;
+    if(heightAt(gx,gz)<mapParams.waterLevel)count++;
+  }
+  return count;
+}
+function updateGameHud(){
+  $('hudFaithVal').textContent=game.sandbox?'∞':Math.floor(game.faith);
+  $('hudPopVal').textContent=game.started?game.villagers.length+' / '+game.popCap:'—';
+  $('hudHappyVal').textContent=game.started&&game.villagers.length?Math.round(game.happiness)+'%':'—';
+  var season=SEASONS[game.seasonIdx];
+  $('hudSeasonVal').textContent=season.label+'季';
+  $('hudSeasonCd').textContent=Math.ceil(game.seasonTimer)+'s';
+  $('seasonFill').style.width=((1-game.seasonTimer/90)*100)+'%';
+  var qEl=$('hudQuest');
+  if(!game.started)qEl.textContent='任務：開始遊戲後顯示';
+  else if(game.sandbox)qEl.textContent='沙盒模式：自由造世界（無勝負）';
+  else if(game.questIdx>=QUESTS.length)qEl.textContent='任務：全部完成';
+  else{
+    var q=QUESTS[game.questIdx],p=q.progress();
+    qEl.textContent='任務 '+(game.questIdx+1)+'/7 '+q.label+' — '+p.text+'（獎勵 '+q.reward+' 信仰）';
+  }
+  syncGameBrushBar();
+}
+
+/* ---- seasons ---- */
+function applySeason(idx,announce){
+  game.seasonIdx=idx;game.seasonTimer=90;
+  var s=SEASONS[idx];
+  mapParams.palette=s.palette;
+  mapParams.weather=s.weather;
+  mapParams.timeOfDay=s.timeOfDay;
+  buildTerrain();buildScatter();applyWeather();renderMapTab();refreshCounts();
+  refreshWaterCandidates();
+  if(announce){
+    var notes={spring:'春天來了，萬物生長，食物衰減變慢。',
+      summer:'夏天到了，陽光強烈，小心乾旱。',
+      autumn:'秋天豐收，食物產出加倍。',
+      winter:'冬天降雪，食物消耗加倍，照顧好村民。'};
+    showBanner(notes[s.id],4.5,true);
+    toast(notes[s.id]);
+  }
+}
+function advanceSeason(){
+  var prev=SEASONS[game.seasonIdx].id;
+  var next=(game.seasonIdx+1)%4;
+  applySeason(next,true);
+  if(prev==='winter'){
+    game.wintersSurvived++;
+    if(game.questIdx===5)completeQuest();
+  }
+}
+
+/* ---- disasters & fire ---- */
+function makeFireMesh(){
+  var g=new THREE.Group();
+  var cols=['#e85d2a','#f28c28','#ffd35c'];
+  for(var i=0;i<3;i++){
+    var cone=CO(0.85-i*0.22,2.3-i*0.45,7,cols[i],(i-1)*0.35,1.0,((i*37)%3-1)*0.3,
+      {emissive:cols[i],ei:1.5,flat:true,opacity:0.92});
+    cone.castShadow=false;
+    g.add(cone);
+  }
+  return g;
+}
+function igniteFire(x,z){
+  if(game.fires.length>=16)return;
+  var mesh=makeFireMesh();
+  mesh.position.set(x,heightAt(x,z),z);
+  scene.add(mesh);
+  game.fires.push({x:x,z:z,intensity:1,age:0,spreadTimer:2+Math.random()*2,
+    burnTimer:5+Math.random()*4,phase:Math.random()*10,mesh:mesh,byRain:false});
+}
+function clearFires(){
+  game.fires.forEach(function(f){scene.remove(f.mesh);disposeGroup(f.mesh);});
+  game.fires=[];
+}
+function disasterLabel(type){
+  return type==='fire'?'野火':type==='flood'?'洪水':'乾旱';
+}
+function triggerDisaster(type,warnSeconds){
+  if(!game.started||game.ended)return;
+  if(game.disaster.phase!=='none'){toast('已有災害進行中');return;}
+  game.disaster.phase='warn';game.disaster.type=type;
+  game.disaster.timer=warnSeconds!=null?warnSeconds:10;
+  game.bannerSticky=true;
+  sfx('warn');
+}
+function scheduleNextDisaster(){
+  var cfg=diffCfg();
+  game.disaster.nextAt=game.elapsed+cfg.disasterMin+Math.random()*(cfg.disasterMax-cfg.disasterMin);
+}
+function pickDisasterType(){
+  var season=SEASONS[game.seasonIdx].id;
+  var weights={fire:season==='winter'?0.05:0.4,
+    flood:season==='spring'?0.45:0.28,
+    drought:season==='summer'?0.55:0.25};
+  var total=weights.fire+weights.flood+weights.drought,r=Math.random()*total;
+  if(r<weights.fire)return 'fire';
+  if(r<weights.fire+weights.flood)return 'flood';
+  return 'drought';
+}
+function activateDisaster(){
+  var d=game.disaster;
+  d.phase='active';game.bannerSticky=false;
+  $('gameBanner').classList.remove('show');
+  sfx('disaster');
+  if(d.type==='fire'){
+    var veg=foodSources();
+    var cx=0,cz=0;
+    if(veg.length){
+      var seed=veg[Math.floor(Math.random()*veg.length)];
+      cx=seed.x;cz=seed.z;
+    }else{
+      var p=findLandPoint(0,0,8,24);cx=p.x;cz=p.z;
+    }
+    var n=3+Math.floor(Math.random()*3);
+    for(var i=0;i<n;i++){
+      var a=Math.random()*Math.PI*2,dist=Math.random()*4.5;
+      igniteFire(cx+Math.cos(a)*dist,cz+Math.sin(a)*dist);
+    }
+    d.data={burned:0,extinguished:0,timer:0};
+    showBanner('野火燃起！用降雨筆刷滅火，別讓它蔓延。',5);
+  }else if(d.type==='flood'){
+    d.data={timer:28,popStart:game.villagers.length};
+    showBanner('洪水來襲！水位上升，村民往高處逃。',5);
+  }else{
+    d.data={timer:35,rainUsed:0};
+    showBanner('乾旱降臨！水位下降、食物衰減加速，用降雨解旱。',5);
+  }
+  game.villagers.forEach(function(v){v.decideTimer=Math.min(v.decideTimer,0.15);});
+}
+function resolveDisaster(success,reward,msg){
+  var d=game.disaster;
+  d.phase='none';d.type=null;d.data=null;
+  scheduleNextDisaster();
+  if(success&&reward&&!game.sandbox)game.faith+=reward;
+  showBanner(msg+(success&&reward&&!game.sandbox?'（+'+reward+' 信仰）':''),5,success);
+  toast(msg);
+  if(success)sfx('quest');
+}
+function updateDisaster(dt){
+  var d=game.disaster;
+  // fire simulation runs whenever fires exist
+  for(var i=game.fires.length-1;i>=0;i--){
+    var f=game.fires[i];
+    f.age+=dt;
+    f.mesh.position.y=heightAt(f.x,f.z);
+    var flick=0.85+Math.sin(game.elapsed*13+f.phase)*0.22;
+    f.mesh.scale.set(f.intensity*flick,f.intensity*(0.9+Math.sin(game.elapsed*17+f.phase)*0.25),f.intensity*flick);
+    f.mesh.rotation.y+=dt*1.6;
+    if(f.intensity<=0.03){
+      if(d.phase==='active'&&d.type==='fire'&&d.data&&f.byRain)d.data.extinguished++;
+      scene.remove(f.mesh);disposeGroup(f.mesh);
+      game.fires.splice(i,1);
+      continue;
+    }
+    // burn vegetation at the fire point
+    f.burnTimer-=dt;
+    if(f.burnTimer<=0){
+      f.burnTimer=4+Math.random()*4;
+      var victim=null;
+      objects.forEach(function(rec){
+        if(!victim&&VEG_TYPES[rec.type]&&Math.hypot(rec.x-f.x,rec.z-f.z)<2.4)victim=rec;
+      });
+      if(victim){
+        removeObject(victim);refreshCounts();
+        if(d.phase==='active'&&d.type==='fire'&&d.data)d.data.burned++;
+        paintCells({x:f.x,z:f.z},1.8,5,false);
+        terrainSurfaceDirty=true;
+      }else if(f.age>16){
+        f.intensity-=dt*0.25; // no fuel left, dies down
+      }
+    }
+    // spread to nearby vegetation
+    f.spreadTimer-=dt;
+    if(f.spreadTimer<=0){
+      f.spreadTimer=2.4+Math.random()*2;
+      var targets=[];
+      objects.forEach(function(rec){
+        if(VEG_TYPES[rec.type]){
+          var dist=Math.hypot(rec.x-f.x,rec.z-f.z);
+          if(dist>2&&dist<7.5)targets.push(rec);
+        }
+      });
+      if(targets.length&&Math.random()<0.62){
+        var t=targets[Math.floor(Math.random()*targets.length)];
+        igniteFire(t.x,t.z);
+      }
+    }
+  }
+  if(d.phase==='warn'){
+    d.timer-=dt;
+    var b=$('gameBanner');
+    b.textContent='⚠ '+disasterLabel(d.type)+'將在 '+Math.ceil(d.timer)+' 秒後發生，做好準備！';
+    b.classList.remove('good');b.classList.add('show');
+    if(d.timer<=0)activateDisaster();
+    return;
+  }
+  if(d.phase==='none'){
+    if(game.elapsed>=d.nextAt&&game.villagers.length)triggerDisaster(pickDisasterType(),10);
+    return;
+  }
+  // active
+  if(d.type==='fire'){
+    d.data.timer+=dt;
+    if(!game.fires.length){
+      if(d.data.extinguished>0&&d.data.burned<=6)
+        resolveDisaster(true,80,'野火撲滅，森林保住了！');
+      else if(d.data.burned>6)
+        resolveDisaster(false,0,'野火燒毀了 '+d.data.burned+' 株植被，村莊元氣大傷。');
+      else
+        resolveDisaster(false,0,'野火自行熄滅了。');
+    }
+  }else if(d.type==='flood'){
+    d.data.timer-=dt;
+    if(d.data.timer<=0){
+      if(game.villagers.length>=d.data.popStart)
+        resolveDisaster(true,70,'洪水退去，全員平安！');
+      else
+        resolveDisaster(false,0,'洪水退去，但村莊失去了村民。');
+    }
+  }else if(d.type==='drought'){
+    d.data.timer-=dt;
+    if(d.data.rainUsed>=6)
+      resolveDisaster(true,70,'降雨解旱，水源恢復了！');
+    else if(d.data.timer<=0)
+      resolveDisaster(false,0,'乾旱結束，村民餓著肚子撐過來了。');
+  }
+}
+
+/* ---- quests & end ---- */
+function completeQuest(){
+  if(game.questIdx>=QUESTS.length)return;
+  var q=QUESTS[game.questIdx];
+  game.questIdx++;
+  game.questHoldTimer=0;
+  if(!game.sandbox)game.faith+=q.reward;
+  sfx('quest');
+  showBanner('任務完成：'+q.label+(game.sandbox?'':'（+'+q.reward+' 信仰）'),4.5,true);
+  toast('任務完成：'+q.label);
+  if(game.questIdx>=QUESTS.length){
+    if(game.sandbox)showBanner('七道任務全部完成！沙盒模式繼續自由造世界。',5,true);
+    else endGame(true);
+  }
+  updateGameHud();
+}
+function checkQuests(dt){
+  if(game.questIdx>=QUESTS.length)return;
+  var idx=game.questIdx;
+  if(idx===5){ // winter quest: completes when a winter ends (past winters count)
+    if(game.wintersSurvived>=1)completeQuest();
+    return;
+  }
+  if(idx===6){
+    if(game.happiness>=80)game.questHoldTimer+=dt;
+    else game.questHoldTimer=Math.max(0,game.questHoldTimer-dt*2);
+    if(game.questHoldTimer>=30)completeQuest();
+    return;
+  }
+  var p=QUESTS[idx].progress();
+  if(p.cur>=p.target)completeQuest();
+}
+function endGame(win){
+  game.ended=true;
+  game.bannerSticky=false;
+  game.villagers.forEach(function(v){v.icon.visible=false;});
+  $('gameBanner').classList.remove('show');
+  $('endTitle').textContent=win?'村莊繁榮':'村莊沉寂';
+  $('endSub').textContent=win?'VICTORY':'THE VILLAGE FADES';
+  var stars=0;
+  if(win){
+    stars=1+(game.elapsed<780?1:0)+((game.happiness>=75||game.villagers.length>=14)?1:0);
+  }
+  $('endStars').textContent=win?('★★★'.slice(0,stars)+'☆☆☆'.slice(0,3-stars)):'';
+  $('endPop').textContent=game.villagers.length;
+  $('endHappy').textContent=Math.round(game.happiness)+'%';
+  $('endTime').textContent=fmtTime(game.elapsed);
+  $('endText').textContent=win
+    ?'七道任務全部完成。這座島從荒蕪變成繁榮村莊，是你一筆一筆畫出來的。'
+    :'最後一位村民離開了。世界還在，只是沒有人住——再試一次，記得先種樹、造水、蓋屋。';
+  $('btnSandboxContinue').hidden=!win;
+  $('endOverlay').classList.add('show');
+  sfx(win?'victory':'defeat');
+}
+
+/* ---- start / restart ---- */
+function startGame(){
+  ensureAudio();
+  game.difficulty=game.difficultySel;
+  game.sandbox=$('chkSandboxStart').checked;
+  $('chkSandbox').checked=game.sandbox;
+  var cfg=diffCfg();
+  // barren island: low relief, few rocks, no village
+  mapParams={size:96,amplitude:2.0,hills:4,seed:Math.floor(Math.random()*1000000),
+    waterLevel:0.55,palette:'meadow',terrainType:'island',
+    scatter:{tree:0,rock:14,crystal:0,flower:6},scatterSeed:Math.floor(Math.random()*100000),
+    timeOfDay:0.38,grid:mapParams.grid,shadows:mapParams.shadows,weather:'clear',fog:0.35,
+    snap:0,quality:mapParams.quality||'high',
+    layers:{'建築':true,'花草':true,'人物':true,'載具':true,'道具':true,'散佈':true}};
+  clearSculpt();clearPaint();clearFires();
+  game.villagers.forEach(function(v){scene.remove(v.icon);});
+  game.villagers=[];
+  clearObjects();nextId=1;
+  buildTerrain();buildScatter();applyWeather();applyLayers();
+  // reset game state
+  game.started=true;game.ended=false;game.paused=false;game.speed=1;
+  game.faith=cfg.faith;game.elapsed=0;game.happiness=70;
+  game.questIdx=0;game.questHoldTimer=0;game.wintersSurvived=0;
+  game.waterBase=0.55;game.waterBonus=0;game.disasterOffset=0;
+  game.disaster={phase:'none',type:null,timer:0,nextAt:cfg.firstDisaster,data:null};
+  game.attractTimer=0;game.leaveTimer=0;game.respawnTimer=0;
+  game.seasonIdx=0;game.seasonTimer=90;
+  refreshCounts();refreshWaterCandidates();
+  for(var i=0;i<5;i++){
+    var p=findLandPoint(0,0,1.5,6.5);
+    spawnVillager(p.x,p.z);
+  }
+  if(camera.aspect<0.9)camera.position.set(25,23,31);
+  else camera.position.set(34,30,42);
+  controls.target.set(0,1.5,0);
+  brush.type='raise';brush.radius=7;brush.density=55;brush.strength=55;
+  setMode('brush');renderBrushTab();renderMapTab();select(null);
+  $('startOverlay').classList.remove('show');
+  $('endOverlay').classList.remove('show');
+  $('btnPause').textContent='暫停';$('btnPause').classList.remove('active');
+  $('btnSpeed').textContent='1x';
+  historyStack=[];historyIdx=-1;recordHistory();
+  lastSavedSnapshot=historyStack[historyIdx];
+  updateGameHud();syncGameBrushBar();
+  showBanner('荒蕪島嶼，5 位村民等你下筆。任務一：隆起一座山。',5,true);
+  sfx('spawn');
+  toast('遊戲開始：先用隆起筆刷造一座山');
+}
+function toggleGamePause(){
+  if(!game.started||game.ended)return;
+  game.paused=!game.paused;
+  $('btnPause').textContent=game.paused?'繼續':'暫停';
+  $('btnPause').classList.toggle('active',game.paused);
+  sfx('click');
+}
+
+/* ---- rain brush continuous effect (also usable while paused) ---- */
+function gameRainTick(dt,t){
+  if(!(painting&&brush.type==='rain'&&paintPoint))return;
+  if(appMode==='editor'){
+    mapParams.waterLevel=clamp(mapParams.waterLevel+0.04*dt,-1,3);
+    game.fires.forEach(function(f){
+      if(Math.hypot(f.x-paintPoint.x,f.z-paintPoint.z)<brush.radius+1.2){
+        f.intensity-=dt*0.5;f.byRain=true;
+      }
+    });
+    if(t-game.rainRefreshAt>0.6){game.rainRefreshAt=t;refreshTerrainSurface();}
+    return;
+  }
+  if(!gameActive())return;
+  if(game.sandbox||game.faith>0){
+    if(!game.sandbox)game.faith=Math.max(0,game.faith-9*dt);
+    game.waterBonus=Math.min(0.85,game.waterBonus+0.045*dt);
+    if(game.disaster.phase==='active'&&game.disaster.type==='drought'&&game.disaster.data)
+      game.disaster.data.rainUsed+=dt;
+    game.fires.forEach(function(f){
+      if(Math.hypot(f.x-paintPoint.x,f.z-paintPoint.z)<brush.radius+1.2){
+        f.intensity-=dt*0.5;f.byRain=true;
+      }
+    });
+    game.villagers.forEach(function(v){
+      if(Math.hypot(v.rec.x-paintPoint.x,v.rec.z-paintPoint.z)<brush.radius)
+        v.needs.water=clamp(v.needs.water+7*dt,0,100);
+    });
+    if(t-game.rainRefreshAt>0.6){game.rainRefreshAt=t;refreshTerrainSurface();}
+  }else gameDenyBrush();
+}
+
+/* ---- main game update (called from animate) ---- */
+function updateGame(dtRaw,t){
+  if(game.bannerTimer>0&&!game.bannerSticky){
+    game.bannerTimer-=dtRaw;
+    if(game.bannerTimer<=0)$('gameBanner').classList.remove('show');
+  }
+  updateRainVisual(dtRaw);
+  if(appMode==='editor')gameRainTick(dtRaw,t);
+  if(!gameActive()||game.paused){
+    if(game.paused&&gameActive())gameRainTick(dtRaw,t); // painting while paused is allowed
+    // keep fire flicker alive visually even when paused/editor
+    game.fires.forEach(function(f){
+      var flick=0.85+Math.sin(t*13+f.phase)*0.22;
+      f.mesh.scale.set(f.intensity*flick,f.intensity,f.intensity*flick);
+    });
+    return;
+  }
+  var dt=dtRaw*game.speed;
+  game.elapsed+=dt;
+  // seasons
+  game.seasonTimer-=dt;
+  if(game.seasonTimer<=0)advanceSeason();
+  gameRainTick(dt,t);
+  // water level: base + rain bonus + disaster offset, slow evaporation
+  var seasonId=SEASONS[game.seasonIdx].id;
+  game.waterBonus=Math.max(0,game.waterBonus-(seasonId==='summer'?0.007:0.0035)*dt);
+  var offsetTarget=0;
+  if(game.disaster.phase==='active'&&game.disaster.type==='flood')offsetTarget=0.85;
+  if(game.disaster.phase==='active'&&game.disaster.type==='drought')offsetTarget=-0.55;
+  game.disasterOffset+=(offsetTarget-game.disasterOffset)*Math.min(1,dt*0.35);
+  var targetWater=game.waterBase+game.waterBonus+game.disasterOffset;
+  if(Math.abs(targetWater-mapParams.waterLevel)>0.004){
+    mapParams.waterLevel+=(targetWater-mapParams.waterLevel)*Math.min(1,dt*0.8);
+    game.waterCandTimer-=dt;
+    if(game.waterCandTimer<=0){game.waterCandTimer=1.2;refreshWaterCandidates();}
+  }
+  // disaster + villagers
+  updateDisaster(dt);
+  updateVillagers(dt);
+  // faith income from happiness
+  if(!game.sandbox&&game.villagers.length){
+    var rate=game.villagers.length*0.22*(game.happiness/100)*(game.happiness>70?1.35:1)*diffCfg().income;
+    game.faith+=rate*dt;
+  }
+  // population dynamics
+  refreshCounts();
+  if(game.happiness>=62&&game.villagers.length<game.popCap&&game.villagers.length<30){
+    game.attractTimer+=dt;
+    if(game.attractTimer>=18){
+      game.attractTimer=0;
+      var p=findLandPoint(0,0,24,34);
+      var nv=spawnVillager(p.x,p.z);
+      toast('新村民 '+nv.name+' 來到村莊！人口 '+game.villagers.length);
+      sfx('spawn');
+    }
+  }else game.attractTimer=0;
+  if(game.happiness<32&&game.villagers.length){
+    game.leaveTimer+=dt;
+    if(game.leaveTimer>=20){
+      game.leaveTimer=0;
+      var worst=game.villagers.slice().sort(function(a,b){return a.happiness-b.happiness;})[0];
+      if(worst&&worst.state!=='leave'){
+        worst.state='leave';
+        var a=Math.atan2(worst.rec.x,worst.rec.z);
+        worst.target={x:Math.sin(a)*44,z:Math.cos(a)*44};
+        showBanner(worst.name+' 對村莊失望，正在離開…提升幸福留住村民！',4.5);
+      }
+    }
+  }else game.leaveTimer=0;
+  if(!game.villagers.length&&game.elapsed>10){
+    if(game.sandbox){
+      game.respawnTimer+=dt;
+      if(game.respawnTimer>=4){
+        game.respawnTimer=0;
+        for(var i=0;i<3;i++){var sp=findLandPoint(0,0,1.5,6);spawnVillager(sp.x,sp.z);}
+        toast('新的村民來到這片土地。');
+        sfx('spawn');
+      }
+    }else{endGame(false);return;}
+  }
+  // quests + HUD throttles
+  game.questTimer-=dt;
+  if(game.questTimer<=0){game.questTimer=0.4;if(game.questIdx!==6)checkQuests(0.4);}
+  if(game.questIdx===6)checkQuests(dt);
+  game.hudTimer-=dtRaw;
+  if(game.hudTimer<=0){game.hudTimer=0.2;updateGameHud();}
+}
+
+/* ---- game UI wiring ---- */
+function buildGameUI(){
+  buildGameBrushBar();
+  $('modeGameBtn').addEventListener('click',function(){ensureAudio();setAppMode('game');});
+  $('modeEditorBtn').addEventListener('click',function(){setAppMode('editor');});
+  $('btnToEditor').addEventListener('click',function(){setAppMode('editor');});
+  $('diffEasy').addEventListener('click',function(){
+    game.difficultySel='easy';
+    $('diffEasy').classList.add('active');$('diffNormal').classList.remove('active');sfx('click');});
+  $('diffNormal').addEventListener('click',function(){
+    game.difficultySel='normal';
+    $('diffNormal').classList.add('active');$('diffEasy').classList.remove('active');sfx('click');});
+  $('btnStartGame').addEventListener('click',startGame);
+  $('btnContinueGame').addEventListener('click',function(){
+    $('startOverlay').classList.remove('show');sfx('click');});
+  $('btnPlayAgain').addEventListener('click',function(){
+    $('chkSandboxStart').checked=false;startGame();});
+  $('btnSandboxContinue').addEventListener('click',function(){
+    game.sandbox=true;game.ended=false;
+    $('chkSandbox').checked=true;$('chkSandboxStart').checked=true;
+    $('endOverlay').classList.remove('show');
+    showBanner('沙盒模式：信仰無限，繼續把世界畫大。',4.5,true);
+    updateGameHud();
+  });
+  $('btnPause').addEventListener('click',toggleGamePause);
+  $('btnSpeed').addEventListener('click',function(){
+    game.speed=game.speed===1?2:1;
+    $('btnSpeed').textContent=game.speed+'x';
+    $('btnSpeed').classList.toggle('active',game.speed===2);
+    sfx('click');
+  });
+  function syncSound(){
+    $('btnMute').textContent=game.soundOn?'音效開':'音效關';
+    $('btnMute').classList.toggle('active',!game.soundOn);
+    $('chkSound').checked=game.soundOn;
+  }
+  $('btnMute').addEventListener('click',function(){
+    game.soundOn=!game.soundOn;syncSound();if(game.soundOn)sfx('click');});
+  $('chkSound').addEventListener('change',function(){
+    game.soundOn=$('chkSound').checked;syncSound();});
+  syncSound();
+  $('btnGameSettings').addEventListener('click',function(){
+    $('gameSettings').classList.toggle('show');sfx('click');});
+  $('chkSandbox').addEventListener('change',function(){
+    game.sandbox=$('chkSandbox').checked;
+    $('chkSandboxStart').checked=game.sandbox;
+    toast(game.sandbox?'沙盒模式開啟：信仰無限、無勝負':'沙盒模式關閉：回到任務與勝負');
+    updateGameHud();
+  });
+  $('btnTestFire').addEventListener('click',function(){testDisaster('fire');});
+  $('btnTestFlood').addEventListener('click',function(){testDisaster('flood');});
+  $('btnTestDrought').addEventListener('click',function(){testDisaster('drought');});
+  function testDisaster(type){
+    if(!game.started){toast('先開始遊戲再測試災害');return;}
+    $('gameSettings').classList.remove('show');
+    triggerDisaster(type,3);
+    toast('災害測試：'+disasterLabel(type)+' 3 秒後發生');
+  }
+  $('btnGameExport').addEventListener('click',function(){
+    lastSavedSnapshot=serialize();
+    download('world-painter-map.json',lastSavedSnapshot);
+    toast('已匯出遊戲地圖 map.json（含村民位置）');
+  });
+  $('btnGameRestart').addEventListener('click',function(){
+    $('gameSettings').classList.remove('show');
+    $('btnContinueGame').hidden=!game.started;
+    $('startOverlay').classList.add('show');
+  });
+  updateGameHud();
+}
 /* ---------------- stats, resize, loop ---------------- */
 var fpsEMA=60,lastStats=0;
 function updateStats(){
@@ -3770,8 +4808,7 @@ function updateStats(){
   var perf=$('perfPanel');
   if(perf)perf.textContent='效能：'+Math.round(fpsEMA)+' FPS · 三角面 '+tris.toLocaleString()+
     ' · 繪製呼叫 '+renderer.info.render.calls+' · 物件 '+objects.size+' · 散佈 '+scatterCount+
-    ' · 品質 '+(mapParams.quality||'high')+' · 像素比 '+renderer.getPixelRatio().toFixed(2)+
-    (kitEnabled?' · 合批 '+kitStats().meshes+' 個 InstancedMesh／'+kitStats().instances.toLocaleString()+' 個零件':' · 合批關閉');
+    ' · 品質 '+(mapParams.quality||'high')+' · 像素比 '+renderer.getPixelRatio().toFixed(2);
 }
 function resize(){
   var w=viewport.clientWidth,h=viewport.clientHeight;
@@ -3788,13 +4825,14 @@ var reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:
 var clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
-  var dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+  var dt=Math.min(clock.getDelta(),0.1),t=clock.elapsedTime;
   if(dt>0)fpsEMA=lerp(fpsEMA,1/Math.max(dt,0.001),0.05);
   if(walkMode)updateWalk(dt);
   else{panCamera(dt);controls.update();}
+  updateGame(dt,t);
   if(!reducedMotion)updateWeather(dt,t);
   if(painting&&paintPoint&&brushDef().kind==='terrain'){
-    if(paintTerrain(paintPoint,Math.max(dt,0.008)))strokeChanged=true;
+    if(gameTerrainTick(dt)&&paintTerrain(paintPoint,Math.max(dt,0.008)))strokeChanged=true;
     var np={x:paintPoint.x,z:paintPoint.z,y:heightAt(paintPoint.x,paintPoint.z)};
     showBrushRing(np);
   }
@@ -3821,1217 +4859,12 @@ function animate(){
         a.body.position.y=Math.sin(lt*1.6)*0.012;
       }
     });
-    objects.forEach(function(rec){if(rec.anim&&rec.kit&&rec.group.visible)kitPlace(rec);});
     if(waterMesh)waterMesh.position.y=mapParams.waterLevel+Math.sin(t*0.9)*0.03;
-    if(waterfallTex)waterfallTex.offset.y=(t*1.1)%1;
     if(crystalScatterMat)crystalScatterMat.emissiveIntensity=0.5+Math.sin(t*2.1)*0.18;
     if(selRing.visible)selRing.material.opacity=0.75+Math.sin(t*4)*0.25;
   }
-  kitFlush();
   renderer.render(scene,camera);
   if(t-lastStats>0.5){lastStats=t;updateStats();drawMinimap();}
-}
-
-/* ================= world recipes: one-click walled town / mountain forest / valley town =================
-   A recipe is a fixed pipeline of seeded steps (terrain -> water -> roads -> settlement -> wilds).
-   Everything it produces is still plain map data (params, sculpt, paint, roads, biome, objects),
-   so the result is editable, undoable, savable and identical for the same recipe + seed. */
-
-/* ---- geometry helpers ---- */
-function chaikin(pts,iter){
-  for(var k=0;k<iter;k++){
-    if(pts.length<3)return pts;
-    var out=[pts[0]];
-    for(var i=0;i<pts.length-1;i++){
-      var a=pts[i],b=pts[i+1];
-      out.push([a[0]*0.75+b[0]*0.25,a[1]*0.75+b[1]*0.25],[a[0]*0.25+b[0]*0.75,a[1]*0.25+b[1]*0.75]);
-    }
-    out.push(pts[pts.length-1]);pts=out;
-  }
-  return pts;
-}
-function resamplePath(pts,step){
-  if(pts.length<2)return pts.slice();
-  var out=[pts[0].slice()],carry=0;
-  for(var i=0;i<pts.length-1;i++){
-    var a=pts[i],b=pts[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    if(len<1e-6)continue;
-    var d=step-carry;
-    while(d<=len){var t=d/len;out.push([lerp(a[0],b[0],t),lerp(a[1],b[1],t)]);d+=step;}
-    carry=len-(d-step);
-  }
-  var last=pts[pts.length-1],pl=out[out.length-1];
-  if(Math.hypot(last[0]-pl[0],last[1]-pl[1])>step*0.3)out.push(last.slice());
-  return out;
-}
-function pathSamples(rd,step){return resamplePath(chaikin(rd.pts,rd.loop?3:2),step);}
-function distToSeg(px,pz,ax,az,bx,bz){
-  var dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz,t=l2?clamp(((px-ax)*dx+(pz-az)*dz)/l2,0,1):0;
-  return Math.hypot(px-(ax+dx*t),pz-(az+dz*t));
-}
-/* merge many (geometry, matrix) pairs into one non-indexed BufferGeometry */
-function mergeGeometries(items){
-  var total=0;
-  items.forEach(function(it){total+=it.geo.index?it.geo.index.count:it.geo.attributes.position.count;});
-  var pos=new Float32Array(total*3),nor=new Float32Array(total*3),o=0;
-  var v=new THREE.Vector3(),nm=new THREE.Matrix3();
-  items.forEach(function(it){
-    var g=it.geo,pa=g.attributes.position,na=g.attributes.normal,idx=g.index;
-    nm.getNormalMatrix(it.matrix);
-    var n=idx?idx.count:pa.count;
-    for(var i=0;i<n;i++){
-      var k=idx?idx.getX(i):i;
-      v.fromBufferAttribute(pa,k).applyMatrix4(it.matrix);
-      pos[o]=v.x;pos[o+1]=v.y;pos[o+2]=v.z;
-      if(na)v.fromBufferAttribute(na,k).applyMatrix3(nm).normalize();else v.set(0,1,0);
-      nor[o]=v.x;nor[o+1]=v.y;nor[o+2]=v.z;o+=3;
-    }
-  });
-  var out=new THREE.BufferGeometry();
-  out.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  out.setAttribute('normal',new THREE.BufferAttribute(nor,3));
-  out.computeBoundingSphere();
-  return out;
-}
-/* collapse a generated object into one mesh per material: ~36 draw calls per house -> ~8 */
-function bakeStatic(group){
-  group.updateMatrixWorld(true);
-  var buckets=new Map(),old=[];
-  group.traverse(function(o){
-    if(!o.isMesh||o.isInstancedMesh)return;
-    var key=o.material.uuid+'|'+(o.castShadow?1:0);
-    if(!buckets.has(key))buckets.set(key,{mat:o.material,cast:o.castShadow,items:[]});
-    buckets.get(key).items.push({geo:o.geometry,matrix:o.matrixWorld.clone()});
-    old.push(o.geometry);
-  });
-  var out=new THREE.Group();
-  buckets.forEach(function(b){
-    var m=new THREE.Mesh(mergeGeometries(b.items),b.mat);
-    m.castShadow=b.cast;m.receiveShadow=true;out.add(m);
-  });
-  old.forEach(function(g){g.dispose();});
-  return out;
-}
-
-/* ---- layer resolution (sculpt + paint grids); recipes use a finer grid ---- */
-function setLayerRes(n){
-  n=clamp(Math.round(n)||65,33,161);
-  mapParams.layerN=n;
-  if(n===SCULPT_N&&sculptData.length===n*n)return;
-  SCULPT_N=n;sculptData=new Float32Array(n*n);paintData=new Uint8Array(n*n);
-}
-function cellWorld2(id){var n=129,s=mapParams.size;return{x:((id%n)/(n-1)-0.5)*s,z:((Math.floor(id/n))/(n-1)-0.5)*s};}
-function cellWorld(i,j){var n=SCULPT_N,s=mapParams.size;return{x:(i/(n-1)-0.5)*s,z:(j/(n-1)-0.5)*s};}
-function forCellsNear(x,z,r,fn){
-  var n=SCULPT_N,size=mapParams.size,cell=size/(n-1);
-  var i0=Math.max(0,Math.floor((x-r)/cell+(n-1)/2)),i1=Math.min(n-1,Math.ceil((x+r)/cell+(n-1)/2));
-  var j0=Math.max(0,Math.floor((z-r)/cell+(n-1)/2)),j1=Math.min(n-1,Math.ceil((z+r)/cell+(n-1)/2));
-  for(var j=j0;j<=j1;j++)for(var i=i0;i<=i1;i++){
-    var w=cellWorld(i,j),d=Math.hypot(w.x-x,w.z-z);
-    if(d<=r)fn(j*n+i,d,w);
-  }
-}
-
-/* ---- roads: polylines draped on the terrain as real meshes (crisp at any grid size) ---- */
-var ROAD_KINDS={
-  main:{label:'幹道',color:'#7a776d',edge:'#5e5b53'},
-  street:{label:'街道',color:'#9c9180',edge:'#7d7363'},
-  trail:{label:'山徑',color:'#b39466',edge:'#94784f'},
-  stream:{label:'溪流',color:null,edge:null,water:true} // colour follows the palette's water
-};
-var roadsGroup=null;
-var roadMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,metalness:0,
-  polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
-var roadIndex=null;
-function buildRoadIndex(){
-  var roads=mapParams.roads||[];
-  if(!roads.length){roadIndex=null;return;}
-  var cs=8,map=new Map();
-  roads.forEach(function(rd){
-    var s=pathSamples(rd,2),hw=rd.w/2;
-    for(var i=0;i<s.length-1;i++){
-      var seg={ax:s[i][0],az:s[i][1],bx:s[i+1][0],bz:s[i+1][1],hw:hw};
-      var minx=Math.floor((Math.min(seg.ax,seg.bx)-hw)/cs),maxx=Math.floor((Math.max(seg.ax,seg.bx)+hw)/cs);
-      var minz=Math.floor((Math.min(seg.az,seg.bz)-hw)/cs),maxz=Math.floor((Math.max(seg.az,seg.bz)+hw)/cs);
-      for(var gx=minx;gx<=maxx;gx++)for(var gz=minz;gz<=maxz;gz++){
-        var key=gx+','+gz;if(!map.has(key))map.set(key,[]);map.get(key).push(seg);
-      }
-    }
-  });
-  roadIndex={cs:cs,map:map};
-}
-/* distance from (x,z) to the nearest road edge (negative = on the road); capped at `reach` */
-function roadClearance(x,z,reach){
-  if(!roadIndex)return 1e9;
-  reach=reach||12;
-  var cs=roadIndex.cs,best=1e9;
-  var gx0=Math.floor((x-reach)/cs),gx1=Math.floor((x+reach)/cs),gz0=Math.floor((z-reach)/cs),gz1=Math.floor((z+reach)/cs);
-  for(var gx=gx0;gx<=gx1;gx++)for(var gz=gz0;gz<=gz1;gz++){
-    var list=roadIndex.map.get(gx+','+gz);if(!list)continue;
-    for(var k=0;k<list.length;k++){var s=list[k];
-      var d=distToSeg(x,z,s.ax,s.az,s.bx,s.bz)-s.hw;if(d<best)best=d;}
-  }
-  return best;
-}
-function buildRoads(){
-  if(!roadsGroup){roadsGroup=new THREE.Group();roadsGroup.name='roads';scene.add(roadsGroup);}
-  disposeGroup(roadsGroup);
-  while(roadsGroup.children.length)roadsGroup.remove(roadsGroup.children[0]);
-  buildRoadIndex();
-  var roads=mapParams.roads||[];if(!roads.length)return;
-  var wl=mapParams.waterLevel,col=new THREE.Color(),wood=new THREE.Color('#8a5f3c'),C=4;
-  var rails=[];
-  roads.forEach(function(rd){
-    var kind=ROAD_KINDS[rd.kind]||ROAD_KINDS.street,hw=rd.w/2;
-    var s=pathSamples(rd,1);if(s.length<2)return;
-    var wcol=PALETTES[mapParams.palette].water,stream=!!kind.water;
-    var base=new THREE.Color(kind.color||wcol),edge=new THREE.Color(kind.edge||wcol);
-    if(stream){base.offsetHSL(0,0.05,0.08);edge.offsetHSL(0,-0.1,0.18);}
-    var lift=rd.kind==='main'?0.06:0; // avenues sit on top where they cross streets: no z-fighting
-    var pos=[],cols=[],idx=[];
-    for(var i=0;i<s.length;i++){
-      var a=s[Math.max(0,i-1)],b=s[Math.min(s.length-1,i+1)];
-      var tx=b[0]-a[0],tz=b[1]-a[1],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;
-      var nx=-tz,nz=tx,cx=s[i][0],cz=s[i][1];
-      var bridge=heightAt(cx,cz)<wl+0.15&&rd.kind!=='trail'&&!stream;
-      var e=stream?0.3:0.6; // streams lie in their own groove: sample tighter so the banks do not lift them
-      for(var c=0;c<=C;c++){
-        var off=lerp(-hw,hw,c/C),x=cx+nx*off,z=cz+nz*off;
-        // the terrain mesh interpolates linearly between ~0.85 m vertices, so it can sit above the analytic
-        // height on convex ground: take the max of a small neighbourhood to keep the road on top
-        var gh=Math.max(heightAt(x,z),heightAt(x+e,z),heightAt(x-e,z),heightAt(x,z+e),heightAt(x,z-e));
-        var y=Math.max(gh+0.09+lift,wl+(bridge?0.5:0.12)+lift);
-        pos.push(x,y,z);
-        if(bridge)col.copy(wood).offsetHSL(0,0,(c%2?0.04:-0.02));
-        else{col.copy(c===0||c===C?edge:base);
-          if(rd.kind==='trail')col.offsetHSL(0,0,(hash2(i,c,7)*0.05));
-          if(stream)col.offsetHSL(0,0,hash2(i,c,11)*0.06);}
-        cols.push(col.r,col.g,col.b);
-      }
-      if(bridge&&i%2===0)[-1,1].forEach(function(sd){
-        rails.push({x:cx+nx*hw*sd,z:cz+nz*hw*sd,y:wl+0.5,tx:tx,tz:tz});
-      });
-      if(i<s.length-1){var r0=i*(C+1),r1=(i+1)*(C+1);
-        for(var c2=0;c2<C;c2++)idx.push(r0+c2,r0+c2+1,r1+c2,r0+c2+1,r1+c2+1,r1+c2);}
-    }
-    var geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-    geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
-    geo.setIndex(idx);geo.computeVertexNormals();
-    var m=new THREE.Mesh(geo,roadMat);m.receiveShadow=true;m.name='road_'+rd.kind;
-    roadsGroup.add(m);
-  });
-  if(rails.length){
-    var im=new THREE.InstancedMesh(new THREE.BoxGeometry(0.14,0.9,0.14),M('#6b4a2f',{flat:true}),rails.length);
-    var d=new THREE.Object3D();
-    rails.forEach(function(r,i){d.position.set(r.x,r.y+0.45,r.z);d.rotation.set(0,Math.atan2(r.tx,r.tz),0);d.updateMatrix();im.setMatrixAt(i,d.matrix);});
-    im.castShadow=true;im.name='bridge_posts';roadsGroup.add(im);
-  }
-}
-/* bend the terrain under roads/walls so they sit on a smooth bed instead of floating */
-function flattenAlong(paths){
-  var n=SCULPT_N,wl=mapParams.waterLevel,target=new Float32Array(n*n),weight=new Float32Array(n*n);
-  paths.forEach(function(rd){
-    var s=pathSamples(rd,1.2),hw=rd.w/2,fall=rd.fall!=null?rd.fall:3.5;
-    var raw=s.map(function(p){return heightAt(p[0],p[1]);}),prof=[];
-    var win=rd.kind==='trail'?2:5;
-    for(var i=0;i<s.length;i++){var sum=0,c=0;
-      for(var k=Math.max(0,i-win);k<=Math.min(s.length-1,i+win);k++){sum+=raw[k];c++;}
-      prof.push(sum/c);}
-    s.forEach(function(p,i){
-      if(raw[i]<wl+0.2)return; // leave rivers alone: roads become bridges there
-      forCellsNear(p[0],p[1],hw+fall,function(id,d){
-        var w=d<=hw+0.6?1:smoothstep(hw+fall,hw+0.6,d);
-        if(w>weight[id]){weight[id]=w;target[id]=prof[i];}
-      });
-    });
-  });
-  for(var id=0;id<n*n;id++){
-    if(!weight[id])continue;
-    var w=cellWorld(id%n,Math.floor(id/n)),cur=heightAt(w.x,w.z);
-    sculptData[id]+=(target[id]-cur)*weight[id];
-  }
-}
-
-/* ---- least-cost paths on a coarse grid (rivers follow valleys, trails switch back up slopes) ---- */
-function costGrid(N){
-  var size=mapParams.size,h=new Float32Array(N*N);
-  for(var j=0;j<N;j++)for(var i=0;i<N;i++)h[j*N+i]=heightAt((i/(N-1)-0.5)*size,(j/(N-1)-0.5)*size);
-  return h;
-}
-function leastCostPath(N,starts,isGoal,stepCost){
-  var dist=new Float64Array(N*N).fill(Infinity),prev=new Int32Array(N*N).fill(-1),heap=[];
-  function push(n,d){heap.push([d,n]);var i=heap.length-1;
-    while(i>0){var p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;var t=heap[p];heap[p]=heap[i];heap[i]=t;i=p;}}
-  function pop(){var top=heap[0],last=heap.pop();
-    if(heap.length){heap[0]=last;var i=0;for(;;){var l=i*2+1,r=l+1,m=i;
-      if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;
-      if(m===i)break;var t=heap[m];heap[m]=heap[i];heap[i]=t;i=m;}}
-    return top;}
-  starts.forEach(function(s){dist[s]=0;push(s,0);});
-  var dirs=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]],goal=-1;
-  while(heap.length){
-    var top=pop(),d=top[0],n=top[1];
-    if(d>dist[n])continue;
-    if(isGoal(n)){goal=n;break;}
-    var x=n%N,z=(n/N)|0;
-    for(var k=0;k<8;k++){
-      var nx=x+dirs[k][0],nz=z+dirs[k][1];
-      if(nx<0||nz<0||nx>=N||nz>=N)continue;
-      var m=nz*N+nx,nd=d+stepCost(n,m,dirs[k][2]);
-      if(nd<dist[m]){dist[m]=nd;prev[m]=n;push(m,nd);}
-    }
-  }
-  if(goal<0)return null;
-  var path=[];for(var c=goal;c>=0;c=prev[c])path.push(c);
-  path.reverse();
-  var size=mapParams.size;
-  return path.map(function(c){return[((c%N)/(N-1)-0.5)*size,(((c/N)|0)/(N-1)-0.5)*size];});
-}
-/* carve a river from one map edge to the opposite one, through the lowest valleys */
-function carveRiver(rng,width,avoid){
-  var N=73,h=costGrid(N),size=mapParams.size,wl=mapParams.waterLevel;
-  var lo=Infinity,hi=-Infinity;for(var i=0;i<h.length;i++){lo=Math.min(lo,h[i]);hi=Math.max(hi,h[i]);}
-  var span=Math.max(0.5,hi-lo),axis=rng()<0.5?0:1,inset=Math.round(N*0.1);
-  var starts=[];
-  for(var k=inset;k<N-inset;k++)starts.push(axis?k*N+inset:inset*N+k);
-  // start at the lowest third of that edge so the river enters through a valley
-  starts.sort(function(a,b){return h[a]-h[b];});starts=starts.slice(0,Math.max(3,Math.round(starts.length/4)));
-  var goalLine=N-1-inset;
-  var path=leastCostPath(N,starts,function(n){return axis?(n%N)===goalLine:((n/N)|0)===goalLine;},
-    function(a,b,len){var t=(h[b]-lo)/span;var pen=0;
-      if(avoid){var bx=((b%N)/(N-1)-0.5)*size,bz=(((b/N)|0)/(N-1)-0.5)*size;
-        pen=smoothstep(avoid.r,avoid.r*0.6,Math.hypot(bx-avoid.x,bz-avoid.z))*60;}
-      return len*(1+t*t*40+Math.max(0,h[b]-h[a])*3/span*10+pen)*(0.85+hash2(b,7,mapParams.seed)*0.15);});
-  if(!path)return null;
-  // extend both ends past the shore so the river meets the sea
-  var a=path[0],b=path[path.length-1],ext=size*0.12;
-  if(axis){path.unshift([a[0]-ext,a[1]]);path.push([b[0]+ext,b[1]]);}
-  else{path.unshift([a[0],a[1]-ext]);path.push([b[0],b[1]+ext]);}
-  var river={pts:resamplePath(path,6),w:width};
-  var s=pathSamples(river,1),hw=width/2,bank=Math.max(4,width*0.7);
-  var n=SCULPT_N,want=new Float32Array(n*n).fill(Infinity);
-  s.forEach(function(p){
-    forCellsNear(p[0],p[1],hw+bank,function(id,d){
-      var depth=d<hw?1:smoothstep(hw+bank,hw,d);
-      if(depth>0){var w=cellWorld(id%n,Math.floor(id/n)),cur=heightAt(w.x,w.z);
-        var target=lerp(cur,Math.min(cur,wl-0.9),depth);if(target<want[id])want[id]=target;}
-    });
-  });
-  for(var id=0;id<n*n;id++){
-    if(want[id]===Infinity)continue;
-    var w=cellWorld(id%n,Math.floor(id/n)),cur=heightAt(w.x,w.z);
-    if(want[id]<cur)sculptData[id]+=want[id]-cur;
-  }
-  return river;
-}
-
-/* ---- hydraulic erosion: seeded rain droplets run downhill, pick up sediment on steep ground and drop it where
-   they slow down. Carves gullies, sharpens ridges and builds alluvial fans. The result is written into the
-   sculpt layer, so it is saved, undoable and editable like any brush stroke. ---- */
-function erodeTerrain(seed,strength){
-  var n=SCULPT_N,size=mapParams.size,cell=size/(n-1),wl=mapParams.waterLevel,rng=mulberry32(seed*31+977);
-  var H=new Float32Array(n*n);
-  for(var id=0;id<n*n;id++){var w=cellWorld(id%n,Math.floor(id/n));H[id]=heightAt(w.x,w.z);}
-  var H0=H.slice();
-  // heights are in metres, cells are `cell` metres apart: work in cell units so slopes are dimensionless
-  var inertia=0.06,capK=1.8,minCap=0.01,dep=0.25,ero=0.12,evap=0.02,grav=4,steps=48,R=2,maxCut=2.5,maxFill=1.8;
-  var brushOff=[],brushW=[],wsum=0;
-  for(var by=-R;by<=R;by++)for(var bx=-R;bx<=R;bx++){var d=Math.hypot(bx,by);if(d<=R){brushOff.push([bx,by]);brushW.push(R-d);wsum+=R-d;}}
-  brushW=brushW.map(function(v){return v/wsum;});
-  function hg(px,pz){ // bilinear height + gradient in cell space
-    var ix=px|0,iz=pz|0,fx=px-ix,fz=pz-iz,i=iz*n+ix;
-    var a=H[i],b=H[i+1],c=H[i+n],d=H[i+n+1];
-    return{h:a*(1-fx)*(1-fz)+b*fx*(1-fz)+c*(1-fx)*fz+d*fx*fz,
-      gx:((b-a)*(1-fz)+(d-c)*fz)/cell,gz:((c-a)*(1-fx)+(d-b)*fx)/cell};
-  }
-  function dropAt(px,pz,amt){
-    if(!(amt>0))return;
-    px=clamp(px,0,n-2.001);pz=clamp(pz,0,n-2.001);
-    var ix=px|0,iz=pz|0,fx=px-ix,fz=pz-iz,i0=iz*n+ix;
-    [[i0,(1-fx)*(1-fz)],[i0+1,fx*(1-fz)],[i0+n,(1-fx)*fz],[i0+n+1,fx*fz]].forEach(function(c){
-      H[c[0]]=Math.min(H[c[0]]+amt*c[1],H0[c[0]]+maxFill);});
-  }
-  var drops=Math.round(n*n*1.4*(strength||1));
-  for(var k=0;k<drops;k++){
-    var px=1+rng()*(n-3),pz=1+rng()*(n-3),dx=0,dz=0,speed=1,water=1,sed=0;
-    for(var st=0;st<steps;st++){
-      var ix=px|0,iz=pz|0,fx=px-ix,fz=pz-iz,g=hg(px,pz);
-      if(g.h<wl+0.1){dropAt(px,pz,sed*0.5);sed=0;break;} // reaching water: drop the load as a fan
-      dx=dx*inertia-g.gx*(1-inertia);dz=dz*inertia-g.gz*(1-inertia);
-      var len=Math.hypot(dx,dz);if(len<1e-6)break;
-      dx/=len;dz/=len;px+=dx;pz+=dz;
-      if(px<1||pz<1||px>=n-2||pz>=n-2)break;
-      var nh=hg(px,pz).h,dh=nh-g.h;
-      var cap=Math.max(-dh/cell,minCap)*speed*water*capK;
-      if(sed>cap||dh>0){
-        var amt=dh>0?Math.min(dh,sed):(sed-cap)*dep;sed-=amt;
-        dropAt(px-dx,pz-dz,amt);
-      }else{
-        var take=Math.min((cap-sed)*ero,-dh);
-        for(var q=0;q<brushOff.length;q++){
-          var cx=ix+brushOff[q][0],cz=iz+brushOff[q][1];
-          if(cx<0||cz<0||cx>=n||cz>=n)continue;
-          var ci=cz*n+cx,floor=Math.max(H0[ci]-maxCut,Math.min(H0[ci],wl+0.3)); // never dig new lakes
-          var got=Math.min(take*brushW[q],Math.max(0,H[ci]-floor));
-          H[ci]-=got;sed+=got;
-        }
-      }
-      speed=Math.sqrt(Math.max(0,speed*speed+(-dh/cell)*grav));
-      water*=1-evap;
-    }
-    if(sed>0)dropAt(px,pz,sed*0.5);
-  }
-  var D=new Float32Array(n*n);
-  for(var zz=0;zz<n;zz++)for(var xx=0;xx<n;xx++){
-    var sum=0,wsum2=0;
-    for(var oz=-1;oz<=1;oz++)for(var ox=-1;ox<=1;ox++){
-      var ax=xx+ox,az=zz+oz;if(ax<0||az<0||ax>=n||az>=n)continue;
-      var wgt=ox||oz?(ox&&oz?1:2):4;sum+=(H[az*n+ax]-H0[az*n+ax])*wgt;wsum2+=wgt;}
-    D[zz*n+xx]=sum/wsum2;
-  }
-  var moved=0;
-  for(var j=0;j<n*n;j++){var dlt=H0[j]>wl+0.3?Math.max(D[j],wl+0.3-H0[j]):Math.max(D[j],0); /* smoothing must not dig ponds either */sculptData[j]=clamp(sculptData[j]+dlt,-30,30);moved+=Math.abs(dlt);}
-  return{drops:drops,moved:moved*cell*cell};
-}
-
-function heightPercentile(p){
-  var N=48,arr=[],size=mapParams.size;
-  for(var j=0;j<N;j++)for(var i=0;i<N;i++){
-    var x=(i/(N-1)-0.5)*size*0.9,z=(j/(N-1)-0.5)*size*0.9;arr.push(heightAt(x,z));}
-  arr.sort(function(a,b){return a-b;});
-  return arr[Math.floor(clamp(p,0,1)*(arr.length-1))];
-}
-
-
-/* ---- city blocks: flood-fill the space the street network encloses, then recursively split each block
-   along its principal axis (oriented-bounding-box subdivision) until parcels reach the target size ---- */
-function pointInPoly(x,z,pts){
-  var inside=false;
-  for(var i=0,j=pts.length-1;i<pts.length;j=i++){
-    var a=pts[i],b=pts[j];
-    if(((a[1]>z)!==(b[1]>z))&&(x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]))inside=!inside;
-  }
-  return inside;
-}
-function polyDist(x,z,pts){
-  var best=1e9;
-  for(var i=0;i<pts.length-1;i++)best=Math.min(best,distToSeg(x,z,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]));
-  return best;
-}
-function subdivideBlocks(opt){
-  var R=opt.R,N=Math.ceil(2*(R+2))+1,org=-(R+2),wl=mapParams.waterLevel,rng=opt.rng;
-  var owner=new Int32Array(N*N),clear=new Float32Array(N*N);
-  var wallPts=opt.wall?pathSamples(opt.wall,2):null;
-  for(var j=0;j<N;j++)for(var i=0;i<N;i++){
-    var id=j*N+i,x=org+i,z=org+j,r=Math.hypot(x,z),good=r>=opt.R0&&r<=R;
-    if(good&&wallPts&&r>R*0.75)good=pointInPoly(x,z,wallPts)&&polyDist(x,z,wallPts)>3.4;
-    if(good){clear[id]=roadClearance(x,z,6);good=clear[id]>0.9;}
-    if(good)good=heightAt(x,z)>=wl+0.4&&slopeAt(x,z)<=0.8;
-    owner[id]=good?0:-1;
-  }
-  // connected free regions = blocks
-  var blocks=[],queue=new Int32Array(N*N),label=0;
-  for(var s0=0;s0<N*N;s0++){
-    if(owner[s0]!==0)continue;
-    label--;var head=0,tail=0,cells=[];queue[tail++]=s0;owner[s0]=label;
-    while(head<tail){
-      var c=queue[head++];cells.push(c);
-      var ci=c%N,cj=(c/N)|0;
-      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
-        var ni=ci+d[0],nj=cj+d[1];if(ni<0||nj<0||ni>=N||nj>=N)return;
-        var n=nj*N+ni;if(owner[n]===0){owner[n]=label;queue[tail++]=n;}
-      });
-    }
-    if(cells.length>=24)blocks.push(cells);
-  }
-  for(var k=0;k<owner.length;k++)if(owner[k]<0)owner[k]=0; // owner now: 0 = none, >0 = parcel id
-  var parcels=[];
-  function cx(c){return org+c%N;}function cz(c){return org+((c/N)|0);}
-  function stats(cells){
-    var mx=0,mz=0;cells.forEach(function(c){mx+=cx(c);mz+=cz(c);});mx/=cells.length;mz/=cells.length;
-    var sxx=0,szz=0,sxz=0;
-    cells.forEach(function(c){var dx=cx(c)-mx,dz=cz(c)-mz;sxx+=dx*dx;szz+=dz*dz;sxz+=dx*dz;});
-    var th=0.5*Math.atan2(2*sxz,sxx-szz);
-    return{mx:mx,mz:mz,u:[Math.cos(th),Math.sin(th)],v:[-Math.sin(th),Math.cos(th)]};
-  }
-  function extent(cells,ax){
-    var lo=1e9,hi=-1e9;
-    cells.forEach(function(c){var p=cx(c)*ax[0]+cz(c)*ax[1];if(p<lo)lo=p;if(p>hi)hi=p;});
-    return[lo-0.5,hi+0.5];
-  }
-  function leaf(cells,st,blockId){
-    var front=cells.filter(function(c){return clear[c]<2.4;});
-    var f;
-    if(front.length>=3){
-      var fx=0,fz=0;front.forEach(function(c){fx+=cx(c);fz+=cz(c);});
-      fx=fx/front.length-st.mx;fz=fz/front.length-st.mz;
-      // snap the facing to the parcel's own axes so buildings sit square in their lot
-      var du=fx*st.u[0]+fz*st.u[1],dv=fx*st.v[0]+fz*st.v[1];
-      f=Math.abs(du)>=Math.abs(dv)?[st.u[0]*Math.sign(du||1),st.u[1]*Math.sign(du||1)]:[st.v[0]*Math.sign(dv||1),st.v[1]*Math.sign(dv||1)];
-    }else f=st.v;
-    var p=[-f[1],f[0]],ef=extent(cells,f),ep=extent(cells,p),pid=parcels.length+1;
-    cells.forEach(function(c){owner[c]=pid;});
-    parcels.push({id:pid,block:blockId,cells:cells.length,cx:st.mx,cz:st.mz,front:front.length>=3,
-      f:f,p:p,minF:ef[0],maxF:ef[1],minP:ep[0],maxP:ep[1]});
-  }
-  function split(cells,depth,blockId){
-    var st=stats(cells),zone=clamp(Math.hypot(st.mx,st.mz)/R,0,1);
-    var eu=extent(cells,st.u),ev=extent(cells,st.v),long=eu[1]-eu[0],short=ev[1]-ev[0];
-    // deep block -> two back-to-back rows (cut along the long axis); long row -> one lot per frontage width
-    var ax=null,lo,hi;
-    if(depth<12&&short>opt.depth*2+1){ax=st.v;lo=ev[0];hi=ev[1];}
-    else if(depth<12&&long>opt.front(zone)*1.5&&cells.length>24){ax=st.u;lo=eu[0];hi=eu[1];}
-    if(!ax){leaf(cells,st,blockId);return;}
-    var cut=lerp(lo,hi,0.5+(rng()-0.5)*(ax===st.v?0.1:0.3)),A=[],B=[];
-    cells.forEach(function(c){(cx(c)*ax[0]+cz(c)*ax[1]<cut?A:B).push(c);});
-    if(A.length<8||B.length<8){leaf(cells,st,blockId);return;}
-    split(A,depth+1,blockId);split(B,depth+1,blockId);
-  }
-  blocks.forEach(function(cells,bi){split(cells,0,bi+1);});
-  function inParcel(pc,x,z){
-    var i=Math.round(x-org),j=Math.round(z-org);
-    return i>=0&&j>=0&&i<N&&j<N&&owner[j*N+i]===pc.id;
-  }
-  return{blocks:blocks.length,parcels:parcels,inParcel:inParcel};
-}
-
-/* ---- footprint bookkeeping while a recipe places buildings ---- */
-function Lots(){this.cs=10;this.map=new Map();}
-Lots.prototype.free=function(x,z,r){
-  var cs=this.cs,gx=Math.floor(x/cs),gz=Math.floor(z/cs);
-  for(var a=gx-2;a<=gx+2;a++)for(var b=gz-2;b<=gz+2;b++){
-    var l=this.map.get(a+','+b);if(!l)continue;
-    for(var k=0;k<l.length;k++)if(Math.hypot(l[k].x-x,l[k].z-z)<l[k].r+r)return false;
-  }
-  return true;
-};
-Lots.prototype.add=function(x,z,r){var key=Math.floor(x/this.cs)+','+Math.floor(z/this.cs);
-  if(!this.map.has(key))this.map.set(key,[]);this.map.get(key).push({x:x,z:z,r:r});};
-function faceRot(fx,fz){return Math.round(Math.atan2(fx,fz)*180/Math.PI);}
-function pick(rng,arr){return arr[Math.floor(rng()*arr.length)%arr.length];}
-
-/* ---- recipe parameters (shown in the 世界 tab) ---- */
-var RECIPES={
-  town:{label:'城牆城鎮',icon:'castle',desc:'放射狀幹道＋環狀街道、城牆與城門、依距離分區的建築密度、城外農田與森林。'},
-  forest:{label:'山林',icon:'mountain',desc:'高山稜線、沿山谷尋路的河流、依海拔分布的闊葉林／針葉林／林線、蜿蜒山徑通往瞭望塔。'},
-  valley:{label:'山谷小鎮',icon:'valley',desc:'群山環繞的盆地，河流穿鎮而過（自動架橋），山坡上是茂密森林。'}
-};
-var worldOpts={recipe:'town',seed:20261216,size:150,density:0.7,cover:0.6,treeline:0.78,river:true,wall:true,erosion:1,
-  palette:'auto',time:'auto',relief:1,fog:'auto',weather:'clear',waterfalls:0};
-var lastRecipeReport='';
-
-function recipeBase(seed,o,terrain){
-  mapParams=Object.assign({},mapParams,{
-    size:o.size,seed:seed,terrainType:terrain.type,amplitude:+(terrain.amp*(o.relief||1)).toFixed(2),hills:terrain.hills,
-    waterLevel:terrain.water,palette:terrain.palette,plaza:terrain.plaza,
-    scatter:{tree:55,rock:30,crystal:terrain.crystal||0,flower:50},scatterSeed:seed%100000,
-    roads:[],biome:null,weather:o.weather==='rain'||o.weather==='snow'?o.weather:'clear',
-    fog:typeof o.fog==='number'?clamp(o.fog,0,1):terrain.fog!=null?terrain.fog:0.35,timeOfDay:terrain.time});
-  setLayerRes(129);clearSculpt();clearPaint();
-  clearObjects();nextId=1;
-}
-function choosePalette(rng,o,list){return o.palette!=='auto'&&PALETTES[o.palette]?o.palette:pick(rng,list);}
-function chooseTime(rng,o){
-  if(o.time==='day')return 0.4;if(o.time==='dusk')return 0.9;if(o.time==='dawn')return 0.1;
-  return pick(rng,[0.32,0.42,0.55,0.86,0.12]);
-}
-
-/* walled town: radial avenues + ring streets, districts by distance, farms + forest outside */
-function recipeTown(seed,o,valley){
-  var rng=mulberry32(seed*7+3),t0=performance.now();
-  var size=o.size;
-  recipeBase(seed,o,valley?
-    {type:'basin',amp:7+rng()*3,hills:5,water:0.6,palette:choosePalette(rng,o,['meadow','autumn','snow']),plaza:true,time:chooseTime(rng,o),fog:0.45}:
-    {type:rng()<0.55?'plains':'hills',amp:1.6+rng()*1.4,hills:4+Math.floor(rng()*4),water:0.1,
-     palette:choosePalette(rng,o,['meadow','autumn','meadow','desert']),plaza:true,time:chooseTime(rng,o)});
-  var R0=9,Rw=size*(valley?0.27:0.33),R1=Rw*0.5,R2=Rw*0.78;
-  if(valley&&o.erosion)erodeTerrain(seed,o.erosion*0.8);
-  // town floor: a valley gets a flat terrace; everywhere the water table drops below the town so no puddles
-  var floorH=heightAt(0,0);
-  forCellsNear(0,0,Rw+14,function(id,d,w){
-    sculptData[id]+=(floorH-heightAt(w.x,w.z))*smoothstep(Rw+14,Rw-2,d)*(valley?1:0.85);});
-  var lowest=Infinity;
-  for(var sa=0;sa<240;sa++){var ang=sa*2.39996,rr=Math.sqrt((sa+0.5)/240)*(Rw+6);
-    lowest=Math.min(lowest,heightAt(Math.cos(ang)*rr,Math.sin(ang)*rr));}
-  mapParams.waterLevel=+Math.min(mapParams.waterLevel,lowest-0.45).toFixed(2);
-  var river=null;
-  if(o.river){river=carveRiver(rng,valley?7:6,{x:0,z:0,r:valley?R0+10:Rw*0.6});}
-  var roads=[],walls=[];
-  function wobblyRing(r,amp,count,phase){
-    var pts=[];for(var i=0;i<count;i++){var a=i/count*Math.PI*2+phase;
-      var rr=r*(1+(valueNoise(Math.cos(a)*1.7+seed%97,Math.sin(a)*1.7,seed)*amp));
-      pts.push([Math.cos(a)*rr,Math.sin(a)*rr]);}
-    pts.push(pts[0].slice());return pts;
-  }
-  var spokes=valley?4:3+Math.floor(rng()*3),phase=rng()*Math.PI*2,spokeAngles=[];
-  for(var i=0;i<spokes;i++){
-    var a=phase+i/spokes*Math.PI*2+(rng()-0.5)*0.35;spokeAngles.push(a);
-    var pts=[],end=size*0.56;
-    for(var d=R0;d<=end;d+=9){
-      var wob=valueNoise(d*0.05,i*3.1,seed)*Math.min(1,d/40)*6;
-      pts.push([Math.cos(a)*d-Math.sin(a)*wob,Math.sin(a)*d+Math.cos(a)*wob]);
-    }
-    roads.push({kind:'main',w:5,pts:pts});
-  }
-  roads.push({kind:'street',w:3.6,pts:wobblyRing(R1,0.08,14,phase*0.5),loop:true});
-  roads.push({kind:'street',w:3.6,pts:wobblyRing(R2,0.06,18,phase*0.3),loop:true});
-  roads.push({kind:'street',w:4.2,pts:wobblyRing(R0+1,0.0,10,0),loop:true});
-  // cross streets between rings inside each sector
-  spokeAngles.forEach(function(a,i){
-    var next=spokeAngles[(i+1)%spokes]+(i===spokes-1?Math.PI*2:0),mid=(a+next)/2;
-    if(rng()<0.85)roads.push({kind:'street',w:3.2,pts:[[Math.cos(mid)*R0,Math.sin(mid)*R0],
-      [Math.cos(mid+0.05)*(R1+R2)/2,Math.sin(mid+0.05)*(R1+R2)/2],[Math.cos(mid)*R2,Math.sin(mid)*R2]]});
-  });
-  if(o.wall&&!valley){var wr=wobblyRing(Rw,0.04,22,0);walls.push({kind:'wall',w:3,pts:wr,loop:true});}
-  // farm lanes outside the wall
-  var farmR0=Rw+8,farmR1=size*0.46;
-  mapParams.roads=roads;
-  flattenAlong(roads.concat(walls));
-  buildTerrain(); // also drapes roads and rebuilds the road index
-  var lots=new Lots(),wl=mapParams.waterLevel,count={house:0,warehouse:0,wall:0,gate:0,tower:0,lamp:0,people:0,farm:0};
-  function ok(x,z,r,clear){
-    if(Math.hypot(x,z)<R0+r)return false;
-    if(Math.abs(x)>size*0.47||Math.abs(z)>size*0.47)return false;
-    if(heightAt(x,z)<wl+0.4)return false;
-    if(roadClearance(x,z,r+8)<(clear!=null?clear:r*0.75))return false;
-    if(slopeAt(x,z)>0.45)return false;
-    return lots.free(x,z,r);
-  }
-  var wallPool=['#e8dcc8','#f0e2cc','#e5d3b3','#dfe8ee','#f7e8d8','#d9c7a8'];
-  var roofPool=['#b3543f','#3f6d8e','#7a4a2f','#2e7d6b','#8a5f3c','#9a4a3a'];
-  // centre: clock tower + lamps around the plaza
-  addObject('tower',{radius:2.1,height:11+rng()*4,roofType:'cone',flag:true,seed:seed%9973},0,0,0,1,{name:'鐘樓'});
-  lots.add(0,0,4);count.tower++;
-  for(var l=0;l<6;l++){var la=l/6*Math.PI*2;addObject('lamp',{},Math.cos(la)*(R0-2.5),Math.sin(la)*(R0-2.5),0,1);count.lamp++;}
-  // street lamps on main roads inside the walls (placed first so parcels keep clear of them)
-  roads.forEach(function(rd){
-    if(rd.kind!=='main')return;
-    var s=pathSamples(rd,1),hw=rd.w/2;
-    for(var k=8;k<s.length;k+=15){
-      var pp=s[k],r2=Math.hypot(pp[0],pp[1]);if(r2>Rw)break;
-      var a0=s[Math.max(0,k-1)],a1=s[Math.min(s.length-1,k+1)],ax=a1[0]-a0[0],az=a1[1]-a0[1],al=Math.hypot(ax,az)||1;
-      var sd=(k/15)%2?1:-1,lx=pp[0]-az/al*(hw+0.7)*sd,lz=pp[1]+ax/al*(hw+0.7)*sd;
-      if(lots.free(lx,lz,0.4)){addObject('lamp',{height:3.4},lx,lz,0,1);lots.add(lx,lz,0.5);count.lamp++;}
-    }
-  });
-  // blocks -> parcels -> one building per street-facing parcel, gardens and courtyards behind
-  var blk=subdivideBlocks({R:Rw,R0:R0+2,wall:walls[0]||null,rng:rng,
-    depth:7.5,front:function(zone){return lerp(7,11,zone)/(0.6+o.density*0.55);}});
-  count.blocks=blk.blocks;count.parcels=blk.parcels.length;count.front=0;count.garden=0;
-  function at(F,P,pc){return[pc.f[0]*F+pc.p[0]*P,pc.f[1]*F+pc.p[1]*P];}
-  function fits(pc,cF,cP,w,d){
-    var pts=[[cF+d/2,cP-w/2],[cF+d/2,cP+w/2],[cF-d/2,cP-w/2],[cF-d/2,cP+w/2],[cF+d/2,cP],[cF,cP]];
-    return pts.every(function(q){var xz=at(q[0],q[1],pc);return blk.inParcel(pc,xz[0],xz[1]);});
-  }
-  function garden(pc){
-    count.garden++;
-    var n=pc.cells>90?2+Math.floor(rng()*2):1+(rng()<0.4?1:0);
-    for(var g=0;g<n;g++){
-      var F=lerp(pc.minF+1.5,pc.maxF-1.5,rng()),P=lerp(pc.minP+1.5,pc.maxP-1.5,rng()),xz=at(F,P,pc);
-      if(!blk.inParcel(pc,xz[0],xz[1])||!lots.free(xz[0],xz[1],1.4))continue;
-      var roll=rng();
-      if(roll<0.6)addObject(rng()<0.7?'tree':'pine',{height:3.4+rng()*2.4,seed:Math.floor(rng()*1e5)},xz[0],xz[1],0,0.8+rng()*0.3);
-      else if(roll<0.8)addObject('flower',{petalColor:pick(rng,['#e85d75','#f2b134','#9b7ede','#ffffff']),seed:Math.floor(rng()*1e5)},xz[0],xz[1],0,1);
-      else addObject(rng()<0.5?'crate':'barrel',{},xz[0],xz[1],Math.round(rng()*90),1);
-      lots.add(xz[0],xz[1],1.4);
-    }
-  }
-  blk.parcels.forEach(function(pc){
-    var zone=Math.hypot(pc.cx,pc.cz)/Rw,ef=pc.maxF-pc.minF,ep=pc.maxP-pc.minP;
-    if(!pc.front||ep<4.4||ef<4.4||rng()>o.density*1.2){garden(pc);return;}
-    var area=ef*ep,ware=zone>0.6&&area>120&&rng()<0.3,big=zone<0.45;
-    var w=clamp(ep-1.4,3.6,ware?12:9.5),d=clamp(Math.min(ef-1.2,ware?9:(big?7.5:6.2)),3.6,10);
-    // search: biggest footprint first, as close to the street as possible, sliding along the frontage
-    var cP0=(pc.minP+pc.maxP)/2,cF=null,cP=cP0,found=false;
-    for(var sc=0;sc<6&&!found;sc++){
-      var ww=w*Math.pow(0.88,sc),dd=d*Math.pow(0.9,sc);if(ww<3.4||dd<3.4)break;
-      for(var back=0;back<=4&&!found;back+=0.5)for(var sh=0;sh<5&&!found;sh++){
-        var off=[0,-1,1,-2,2][sh]*Math.max(0,(ep-ww)/4),tF=pc.maxF-0.6-dd/2-back;
-        if(fits(pc,tF,cP0+off,ww+0.5,dd+0.5)){found=true;cF=tF;cP=cP0+off;w=ww;d=dd;}
-      }
-    }
-    if(!found){garden(pc);return;}
-    var xz=at(cF,cP,pc),fr=Math.max(w,d)*0.5;
-    if(!lots.free(xz[0],xz[1],fr*0.8)){garden(pc);return;}
-    var rot=faceRot(pc.f[0],pc.f[1]);
-    if(ware){addObject('warehouse',{width:w,depth:d,height:3.2+rng()*1.6,roofType:rng()<0.6?'gable':'flat',
-      seed:Math.floor(rng()*1e5)},xz[0],xz[1],rot,1);count.warehouse++;}
-    else{
-      var floors=big?2+Math.floor(rng()*3):1+Math.floor(rng()*2);
-      if(valley)floors=Math.min(floors,2);
-      addObject('house',{width:w,depth:d,floors:floors,
-        roofType:big?pick(rng,['gable','hip','flat','gable']):pick(rng,['gable','gable','hip']),
-        roofHeight:1.3+rng()*1.5,litRatio:0.25+rng()*0.6,
-        wallColor:pick(rng,wallPool),roofColor:pick(rng,roofPool),chimney:rng()<0.6,
-        seed:Math.floor(rng()*1e5)},xz[0],xz[1],rot,1);count.house++;}
-    lots.add(xz[0],xz[1],fr);count.front++;
-    // backyard: whatever depth is left behind the building
-    var back=(cF-d/2)-pc.minF;
-    if(back>3.2&&rng()<0.75){
-      var bxz=at(pc.minF+back/2,cP+(rng()-0.5)*w*0.5,pc);
-      if(blk.inParcel(pc,bxz[0],bxz[1])&&lots.free(bxz[0],bxz[1],1.2)){
-        if(rng()<0.6)addObject('tree',{height:3+rng()*2,canopy:1.2+rng()*0.6,seed:Math.floor(rng()*1e5)},bxz[0],bxz[1],0,0.85);
-        else addObject(rng()<0.5?'crate':'barrel',{},bxz[0],bxz[1],Math.round(rng()*90),1);
-        lots.add(bxz[0],bxz[1],1.2);
-      }
-      var fxz=at(pc.minF+0.6,cP,pc);
-      if(rng()<0.45&&blk.inParcel(pc,fxz[0],fxz[1]))
-        addObject('fence',{length:Math.min(w,ep-1),height:0.9,style:pick(rng,['picket','rail'])},fxz[0],fxz[1],
-          Math.round(Math.atan2(-pc.p[1],pc.p[0])*180/Math.PI),1);
-    }
-  });
-  // city wall: segments along the ring, gatehouses where avenues cross, towers at corners
-  if(walls.length){
-    var ws=pathSamples(walls[0],1),seg=7,gates=[];
-    roads.filter(function(rd){return rd.kind==='main';}).forEach(function(rd){
-      var s=pathSamples(rd,1),best=null,bd=1e9;
-      s.forEach(function(p){var d=Math.abs(Math.hypot(p[0],p[1])-Rw);if(d<bd){bd=d;best=p;}});
-      if(best)gates.push(best);
-    });
-    gates.forEach(function(g){
-      // orient the gate across the road: road direction ≈ radial
-      var a=Math.atan2(g[1],g[0]);
-      addObject('gate',{width:7,height:6.5,seed:Math.floor(rng()*1e5)},g[0],g[1],faceRot(Math.cos(a),Math.sin(a)),1);
-      lots.add(g[0],g[1],5);count.gate++;
-    });
-    for(var w=0;w+seg<ws.length;w+=seg){
-      var A=ws[w],Bq=ws[w+seg],mx=(A[0]+Bq[0])/2,mz=(A[1]+Bq[1])/2;
-      var nearGate=gates.some(function(g){return Math.hypot(g[0]-mx,g[1]-mz)<seg/2+4.6;});
-      if(nearGate)continue;
-      var dx=Bq[0]-A[0],dz=Bq[1]-A[1],len=Math.hypot(dx,dz);
-      addObject('wall',{length:len+0.9,height:4.2,thickness:1.6,seed:w},mx,mz,Math.round(Math.atan2(-dz,dx)*180/Math.PI),1);
-      count.wall++;
-      if((w/seg)%4===0){addObject('tower',{radius:1.9,height:6.5,roofType:rng()<0.5?'flat':'cone',flag:rng()<0.4,
-        wallColor:'#b9ae98',roofColor:'#5d4a3a',litRatio:0.2,seed:w},A[0],A[1],0,1);count.tower++;}
-    }
-  }
-  // farmland outside the town: painted plots + fences along the avenues
-  if(!valley)spokeAngles.forEach(function(a){
-    [-1,1].forEach(function(side){
-      for(var d=farmR0;d<farmR1-6;d+=13+rng()*4){
-        if(rng()<0.25)continue;
-        var off=side*(7+rng()*5),cx=Math.cos(a)*d-Math.sin(a)*off,cz=Math.sin(a)*d+Math.cos(a)*off;
-        if(heightAt(cx,cz)<wl+0.4||roadClearance(cx,cz,10)<3)continue;
-        var crop=rng()<0.6?5:2,fw=5+rng()*2;
-        for(var u=-fw;u<=fw;u+=1.1)for(var v=-4;v<=4;v+=1.1){
-          var px=cx+Math.cos(a)*v-Math.sin(a)*u*side*0.5,pz=cz+Math.sin(a)*v+Math.cos(a)*u*side*0.5;
-          forCellsNear(px,pz,0.7,function(id){paintData[id]=((Math.round(v/1.1)&1)&&crop===5)?1:crop;});
-        }
-        lots.add(cx,cz,6);count.farm++;
-        if(rng()<0.6){var fo=side*(fw*0.5+0.9);
-          addObject('fence',{length:9,style:'rail'},cx-Math.sin(a)*fo,cz+Math.cos(a)*fo,Math.round(Math.atan2(-Math.sin(a),Math.cos(a))*180/Math.PI),1);}
-      }
-    });
-  });
-  // townsfolk + carts on the streets
-  var shirts=['#2e7d6b','#d2691e','#9b7ede','#3f6d8e','#e85d75','#c9a227'];
-  roads.forEach(function(rd){
-    var s=pathSamples(rd,1);
-    for(var k=6;k<s.length;k+=Math.round(14+rng()*14)){
-      var p=s[k];if(Math.hypot(p[0],p[1])>Rw*1.05||heightAt(p[0],p[1])<wl+0.2)continue;
-      if(rng()<0.16&&rd.kind==='main'){
-        var b=s[Math.min(s.length-1,k+1)];
-        addObject('car',{paintColor:pick(rng,roofPool),seed:Math.floor(rng()*1e5)},p[0],p[1],faceRot(b[0]-p[0],b[1]-p[1]),1);
-      }else{
-        addObject(rng()<0.1?'robot':'human',{pose:pick(rng,['walk','walk','idle','wave']),shirt:pick(rng,shirts),
-          hairStyle:pick(rng,['cap','hat','long','mohawk','bald']),seed:Math.floor(rng()*1e5)},
-          p[0]+(rng()-0.5)*2,p[1]+(rng()-0.5)*2,Math.round(rng()*360-180),1);
-        count.people++;
-      }
-    }
-  });
-  mapParams.biome={cover:o.cover*(valley?1.1:0.85),treeline:o.treeline,patch:1,
-    clear:[{x:0,z:0,r:(valley?Rw+6:farmR1*0.92)}],shrooms:false};
-  mapParams.scatter={tree:55,rock:22,crystal:0,flower:60};
-  finishRecipe(valley?'valley':'town',seed,t0,
-    (river?'河流 ✓（'+(valley?'穿過小鎮，道路自動架橋':'在城外流過')+'）\n':'')+
-    '街廓 '+count.blocks+' 個 → 地塊 '+count.parcels+' 塊（臨街建築 '+count.front+' · 庭院/綠地 '+count.garden+'）\n'+
-    '建築 '+count.house+' 棟住宅 · '+count.warehouse+' 座倉庫 · '+count.tower+' 座塔'+
-    (count.wall?'\n城牆 '+count.wall+' 段 · 城門 '+count.gate+' 座':'')+
-    '\n道路 '+roads.length+' 條 · 路燈 '+count.lamp+' · 居民 '+count.people+(count.farm?' · 農田 '+count.farm+' 塊':''));
-}
-
-/* mountain forest: ridges, river through the valleys, altitude-banded forest, trail up to a lookout */
-function recipeForest(seed,o){
-  var rng=mulberry32(seed*13+5),t0=performance.now();
-  recipeBase(seed,o,{type:'alpine',amp:o.size*0.11+rng()*4,hills:4+Math.floor(rng()*4),water:0,
-    palette:choosePalette(rng,o,['meadow','meadow','autumn','snow']),plaza:false,time:chooseTime(rng,o),fog:0.55});
-  mapParams.waterLevel=+(heightPercentile(0.12)).toFixed(2);
-  var eroded=o.erosion?erodeTerrain(seed,o.erosion):null;
-  if(eroded)mapParams.waterLevel=+(heightPercentile(0.12)).toFixed(2); // sediment filled the old lows
-  var river=o.river?carveRiver(rng,7+rng()*3):null;
-  var size=o.size,wl=mapParams.waterLevel,lots=new Lots(),roads=[];
-  // camp: the flattest dry spot near the river (or anywhere low)
-  var best=null,bs=1e9;
-  for(var k=0;k<500;k++){
-    var x=(rng()-0.5)*size*0.7,z=(rng()-0.5)*size*0.7,h=heightAt(x,z);
-    if(h<wl+0.8)continue;
-    var sc=slopeAt(x,z)*6+(h-wl)*0.25;
-    if(river){var rd=1e9;river.pts.forEach(function(p){rd=Math.min(rd,Math.hypot(p[0]-x,p[1]-z));});
-      sc+=Math.abs(rd-(river.w/2+10))*0.12;}
-    if(sc<bs){bs=sc;best=[x,z];}
-  }
-  best=best||[0,0];
-  // peak: the highest point at least 35% of the map away from camp
-  var N=61,h=costGrid(N),peak=0,ph=-1e9;
-  for(var n=0;n<h.length;n++){var px=((n%N)/(N-1)-0.5)*size,pz=(((n/N)|0)/(N-1)-0.5)*size;
-    if(Math.abs(px)>size*0.4||Math.abs(pz)>size*0.4)continue;
-    if(Math.hypot(px-best[0],pz-best[1])<size*0.35)continue;
-    if(h[n]>ph){ph=h[n];peak=n;}}
-  var peakX=((peak%N)/(N-1)-0.5)*size,peakZ=(((peak/N)|0)/(N-1)-0.5)*size;
-  // trail: least-cost path that hates steep grades and water -> natural switchbacks
-  var ci=Math.round((best[0]/size+0.5)*(N-1)),cj=Math.round((best[1]/size+0.5)*(N-1)),cell=size/(N-1);
-  var trail=leastCostPath(N,[cj*N+ci],function(n){return n===peak;},function(a,b,len){
-    var grade=Math.abs(h[b]-h[a])/(len*cell);
-    return len*(1+Math.pow(grade*3.2,2)*6+(h[b]<wl+0.3?60:0));
-  });
-  if(trail){roads.push({kind:'trail',w:1.9,pts:resamplePath(trail,5)});}
-  mapParams.roads=roads;
-  // camp clearing: flatten a pad for the cabins
-  forCellsNear(best[0],best[1],14,function(id,d,w){
-    var cur=heightAt(w.x,w.z),target=heightAt(best[0],best[1]);
-    sculptData[id]+=(target-cur)*smoothstep(14,8,d);
-  });
-  flattenAlong(roads);
-  buildTerrain();
-  var campH=heightAt(best[0],best[1]),count={cabin:0};
-  var cabinWall=['#8a5f3c','#7a5236','#9a6a44'],cabinRoof=['#4a3a2a','#3f4a3a','#5d4028'];
-  for(var c=0;c<4+Math.floor(rng()*3);c++){
-    var a=c/5*Math.PI*2+rng()*0.6,d=5+rng()*5,x=best[0]+Math.cos(a)*d,z=best[1]+Math.sin(a)*d;
-    if(!lots.free(x,z,3)||heightAt(x,z)<wl+0.4)continue;
-    addObject('house',{width:3.8+rng()*1.4,depth:3.6+rng()*1.2,floors:1,roofType:'gable',roofHeight:1.6+rng()*0.6,
-      wallColor:pick(rng,cabinWall),roofColor:pick(rng,cabinRoof),doorColor:'#3a2a1c',chimney:true,litRatio:0.7,
-      seed:Math.floor(rng()*1e5)},x,z,faceRot(best[0]-x,best[1]-z),1,{name:'山屋'});
-    lots.add(x,z,3);count.cabin++;
-  }
-  addObject('lamp',{height:2.4,lightColor:'#ffb35c'},best[0],best[1],0,1,{name:'營火燈'});
-  [['crate',{size:0.9}],['barrel',{}],['crate',{size:0.7}],['barrel',{}]].forEach(function(it,i){
-    var a=rng()*Math.PI*2,x=best[0]+Math.cos(a)*(2.4+i*0.5),z=best[1]+Math.sin(a)*(2.4+i*0.5);
-    addObject(it[0],it[1],x,z,Math.round(rng()*90),1);});
-  for(var p=0;p<3;p++){var a2=rng()*Math.PI*2;
-    addObject('human',{pose:pick(rng,['idle','wave','walk']),hairStyle:'hat',shirt:pick(rng,['#2e7d6b','#b3543f','#c9a227']),
-      seed:Math.floor(rng()*1e5)},best[0]+Math.cos(a2)*3.2,best[1]+Math.sin(a2)*3.2,Math.round(rng()*360),1);}
-  addObject('tower',{radius:1.3,height:6,roofType:'cone',roofHeight:1.6,flag:true,wallColor:'#8a7d6a',roofColor:'#5d4028',
-    litRatio:0.3,seed:7},peakX,peakZ,0,1,{name:'瞭望塔'});
-  mapParams.biome={cover:o.cover,treeline:o.treeline,patch:1.2,clear:[{x:best[0],z:best[1],r:11}],shrooms:true};
-  mapParams.scatter={tree:55,rock:45,crystal:rng()<0.4?14:0,flower:45};
-  finishRecipe('forest',seed,t0,
-    (eroded?'水力侵蝕 ✓ '+Math.round(eroded.drops/1000)+'k 雨滴 · 搬移 '+Math.round(eroded.moved)+' m³ 土石\n':'')+
-    (river?'河流 ✓（最低成本路徑沿山谷流動）\n':'')+
-    (trail?'山徑 ✓ 從營地爬升 '+(ph-campH).toFixed(1)+' m 到瞭望塔\n':'山徑 ✗ 找不到可走路線\n')+
-    '山屋 '+count.cabin+' 間 · 林線 '+Math.round(o.treeline*100)+'% 海拔 · 森林覆蓋 '+Math.round(o.cover*100)+'%');
-}
-
-function finishRecipe(key,seed,t0,summary){
-  mapParams.scatterSeed=seed%100000;
-  if(worldOpts.waterfalls>0){
-    var wf=addWaterfalls(seed,worldOpts.waterfalls);
-    summary+='\n'+(wf.made?'瀑布 '+wf.made+' 道（落差 '+wf.drops.join(' / ')+' m，溪流流向低處）':'瀑布 ✗ 找不到夠陡的崖壁（試試提高地形起伏）');
-  }
-  buildScatter();applyLayers();applyWeather();applySun();renderMapTab();select(null);
-  recordHistory();updateStats();drawMinimap();
-  var ms=Math.round(performance.now()-t0);
-  lastRecipeReport='<b>'+RECIPES[key].label+'</b> · seed '+seed+' · '+ms+' ms\n'+summary+
-    '\n物件 '+objects.size+' · 散佈 '+scatterCount+'（InstancedMesh）';
-  var el=$('recipeReport');if(el)el.innerHTML=lastRecipeReport;
-  // frame the whole world
-  var s=mapParams.size;
-  camera.position.set(s*0.55,s*0.42,s*0.62);controls.target.set(0,heightAt(0,0),0);controls.update();
-  toast(RECIPES[key].label+'已生成 · seed '+seed+' · '+ms+' ms（可復原，同 seed 同結果）');
-}
-function runRecipe(key,seed){
-  worldOpts.recipe=key;
-  if(seed!=null)worldOpts.seed=seed;
-  var o=worldOpts;
-  if(key==='forest')recipeForest(o.seed,o);
-  else recipeTown(o.seed,o,key==='valley');
-  renderWorldTab();
-}
-function surpriseMe(){
-  var keys=Object.keys(RECIPES),key=keys[Math.floor(Math.random()*keys.length)];
-  worldOpts.seed=Math.floor(Math.random()*1e6);
-  worldOpts.density=+(0.55+Math.random()*0.4).toFixed(2);
-  worldOpts.cover=+(0.4+Math.random()*0.45).toFixed(2);
-  worldOpts.treeline=+(0.62+Math.random()*0.26).toFixed(2);
-  worldOpts.river=Math.random()<0.8;worldOpts.wall=Math.random()<0.75;
-  worldOpts.palette='auto';worldOpts.time='auto';worldOpts.fog='auto';worldOpts.weather='clear';
-  worldOpts.relief=+(0.85+Math.random()*0.6).toFixed(2);worldOpts.waterfalls=key==='town'?0:Math.floor(Math.random()*3);
-  runRecipe(key);
-  if(Math.random()<0.18){mapParams.weather=pick(Math.random,['rain','snow']);applyWeather();}
-}
-
-/* ---- waterfalls: pick a steep drop away from buildings and roads, carve a notch above the lip, a vertical
-   step, a plunge pool and a gorge, then let a stream find its way downhill to the water ---- */
-function addWaterfalls(seed,want){
-  var rng=mulberry32(seed*17+11),size=mapParams.size,wl=mapParams.waterLevel;
-  var span=Math.max(1,heightPercentile(0.985)-wl),occ=new Lots(),made=[],drops=[];
-  buildRoadIndex();
-  objects.forEach(function(rec){occ.add(rec.x,rec.z,(rec.footprint||1)*rec.scale+2);});
-  var cands=[];
-  for(var k=0;k<1400;k++){
-    var x=(rng()-0.5)*size*0.8,z=(rng()-0.5)*size*0.8,h=heightAt(x,z),t=(h-wl)/span;
-    if(t<0.14||t>0.85)continue;
-    var e=1.5,gx=(heightAt(x+e,z)-heightAt(x-e,z))/(2*e),gz=(heightAt(x,z+e)-heightAt(x,z-e))/(2*e),g=Math.hypot(gx,gz);
-    if(g<0.3)continue;
-    var dx=-gx/g,dz=-gz/g,drop=h-heightAt(x+dx*12,z+dz*12);
-    if(drop<3)continue;
-    var ok=true;
-    for(var sv=-10;sv<=22&&ok;sv+=4){var px=x+dx*sv,pz=z+dz*sv;
-      if(Math.abs(px)>size*0.47||Math.abs(pz)>size*0.47||roadClearance(px,pz,10)<7||!occ.free(px,pz,4))ok=false;}
-    if(ok)cands.push({x:x,z:z,dx:dx,dz:dz,h:h,drop:drop,score:drop+g*3+rng()*1.5});
-  }
-  cands.sort(function(a,b){return b.score-a.score;});
-  for(var c=0;c<cands.length&&made.length<want;c++){
-    var cd=cands[c];
-    if(made.some(function(m){return Math.hypot(m.x-cd.x,m.z-cd.z)<size*0.2;}))continue;
-    var W=+(2+rng()*2.4).toFixed(1),Rp=+clamp(W*0.8,2.2,3.4).toFixed(1),F=clamp(cd.drop*0.75,3.5,11),L1=9;
-    var hTop=cd.h,hBot=hTop-F,poolX=cd.x+cd.dx*(Rp+0.4),poolZ=cd.z+cd.dz*(Rp+0.4);
-    forCellsNear(cd.x,cd.z,36,function(id,d,w){
-      var vx=w.x-cd.x,vz=w.z-cd.z,s=vx*cd.dx+vz*cd.dz,q=Math.abs(-vx*cd.dz+vz*cd.dx);
-      if(s<-L1-3)return;
-      var floor=s<0?hTop-0.3:s<1?lerp(hTop-0.3,hBot,s):hBot+(s-1)*0.3;
-      if(s>=0)floor-=0.6*smoothstep(Rp+0.6,0,Math.hypot(w.x-poolX,w.z-poolZ));
-      var half=s<0?W/2+0.4:s<2*Rp+1?Rp+0.6:W/2+0.8,bank=s<0?2.5:3.5;
-      var wq=smoothstep(half+bank,half,q)*smoothstep(-L1-3,-L1,s)*smoothstep(34,28,s);
-      var cur=heightAt(w.x,w.z);if(floor<cur)sculptData[id]+=(floor-cur)*wq;
-    });
-    // the stream below: least-cost path downhill (climbing and crossing roads are expensive)
-    var N=61,hg=costGrid(N),cell=size/(N-1),sx=poolX+cd.dx*(Rp+1),sz=poolZ+cd.dz*(Rp+1);
-    var si=clamp(Math.round((sx/size+0.5)*(N-1)),0,N-1),sj=clamp(Math.round((sz/size+0.5)*(N-1)),0,N-1);
-    var path=leastCostPath(N,[sj*N+si],function(n){var i=n%N,j=(n/N)|0;
-        return hg[n]<wl+0.05||i===0||j===0||i===N-1||j===N-1;},
-      function(a,b,len){var bx=((b%N)/(N-1)-0.5)*size,bz=(((b/N)|0)/(N-1)-0.5)*size;
-        return len*(1+Math.max(0,hg[b]-hg[a])*25+(roadClearance(bx,bz,4)<1.5?15:0)+(occ.free(bx,bz,1)?0:30));});
-    var streams=[];
-    var up={kind:'stream',w:+(W*0.8).toFixed(1),pts:[[cd.x-cd.dx*(L1+1),cd.z-cd.dz*(L1+1)],[cd.x-cd.dx*0.2,cd.z-cd.dz*0.2]]};
-    streams.push(up);
-    if(path){
-      var down={kind:'stream',w:1.7,pts:resamplePath([[poolX,poolZ]].concat(path),4)};
-      // groove: a monotone falling profile so the water never runs uphill
-      var smp=pathSamples(down,1),run=Infinity;
-      smp.forEach(function(p,i){
-        if(i*1<Rp)return; // the pool already has its bowl
-        run=Math.min(run,heightAt(p[0],p[1]));var bed=run-0.35;
-        forCellsNear(p[0],p[1],3,function(id,d,w){
-          var cur=heightAt(w.x,w.z),tg=lerp(bed,cur,smoothstep(1.1,3,d));if(tg<cur)sculptData[id]+=tg-cur;});
-      });
-      streams.push(down);
-    }
-    mapParams.roads=(mapParams.roads||[]).concat(streams);
-    buildRoadIndex();
-    var rot=faceRot(cd.dx,cd.dz);
-    addObject('waterfall',{height:+(F+0.6).toFixed(1),width:W,pool:Rp,color:'#'+new THREE.Color(PALETTES[mapParams.palette].water).lerp(new THREE.Color('#ffffff'),0.35).getHexString(),
-      seed:Math.floor(rng()*1e5)},poolX,poolZ,rot,1,{name:'瀑布'});
-    occ.add(cd.x,cd.z,10);
-    made.push(cd);drops.push(F.toFixed(1));
-  }
-  if(made.length){buildTerrain();objects.forEach(placeGroup);}
-  return{made:made.length,drops:drops};
-}
-
-/* ---- text -> world: Claude (or an offline keyword reader) turns a sentence into recipe options ---- */
-var WORLD_TOOL={name:'build_world',
-  description:'把使用者對世界的描述轉成程序化世界生成器的配方參數。每個欄位都要填，沒提到的用合理預設。',
-  input_schema:{type:'object',properties:{
-    name:{type:'string',description:'世界的短名稱，繁體中文 2–8 字'},
-    summary:{type:'string',description:'一句繁體中文，說明你怎麼把描述對應到參數'},
-    recipe:{type:'string',enum:['town','valley','forest'],description:'town=平原上的城牆城鎮（放射幹道、環狀街、城外農田）；valley=群山環繞盆地裡的小鎮，河流穿鎮（山城、山谷聚落選這個）；forest=沒有城鎮的高山森林，只有營地山屋與山徑'},
-    size:{type:'integer',minimum:96,maximum:220,description:'世界邊長（公尺），預設 150；越大越慢'},
-    density:{type:'number',minimum:0.2,maximum:1,description:'建築密度，繁華 0.9、小村 0.35'},
-    cover:{type:'number',minimum:0,maximum:1,description:'森林覆蓋率'},
-    treeline:{type:'number',minimum:0.35,maximum:1,description:'林線佔海拔比例，越低山頂越禿'},
-    relief:{type:'number',minimum:0.5,maximum:1.8,description:'地形起伏倍率，1=配方預設；山城、險峻、峭壁 1.4–1.8；平坦 0.6–0.8'},
-    river:{type:'boolean'},
-    wall:{type:'boolean',description:'城牆與城門（只對 town/valley 有效）'},
-    erosion:{type:'number',enum:[0,0.5,1,2],description:'水力侵蝕強度，峽谷、溝壑用 2'},
-    palette:{type:'string',enum:['auto','meadow','autumn','desert','snow','cyber'],description:'meadow 翠綠、autumn 秋楓、desert 沙漠綠洲、snow 雪原、cyber 霓虹夜城'},
-    time:{type:'string',enum:['auto','dawn','day','dusk'],description:'時段'},
-    fog:{type:'number',minimum:0,maximum:1,description:'霧濃度，晴朗 0.1、薄霧 0.45、濃霧 0.85'},
-    weather:{type:'string',enum:['clear','rain','snow']},
-    waterfalls:{type:'integer',minimum:0,maximum:3,description:'瀑布數量，會自動找陡崖放置'}
-  },required:['name','summary','recipe','size','density','cover','treeline','relief','river','wall','erosion','palette','time','fog','weather','waterfalls']}};
-var WORLD_SYSTEM='你是一個程序化 3D 世界生成器的關卡設計師。使用者會用一句話描述想要的世界，'+
-  '你要呼叫 build_world 工具，把描述轉成最貼切的配方參數。只能用工具提供的能力；描述裡做不到的元素（例如龍、城堡內部）'+
-  '就用最接近的參數表現氣氛，並在 summary 裡誠實說明。';
-var claudeCfg={key:'',model:'claude-opus-5-5',remember:false};
-try{var savedKey=localStorage.getItem('assetgen.claudeKey');if(savedKey){claudeCfg.key=savedKey;claudeCfg.remember=true;}
-  var savedModel=localStorage.getItem('assetgen.claudeModel');if(savedModel)claudeCfg.model=savedModel;}catch(e){}
-function saveClaudeCfg(){
-  try{if(claudeCfg.remember&&claudeCfg.key)localStorage.setItem('assetgen.claudeKey',claudeCfg.key);
-    else localStorage.removeItem('assetgen.claudeKey');
-    localStorage.setItem('assetgen.claudeModel',claudeCfg.model);}catch(e){}
-}
-function hashStr(str){var h=2166136261;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)%1000000;}
-/* offline fallback: keyword cues, so the box still works without an API key */
-function parseWorldText(text){
-  var t=text,cues=[],has=function(re){return re.test(t);};
-  var spec={name:text.replace(/[，。,.!！?？\s]+/g,'').slice(0,8)||'無名之地',recipe:'town',size:150,density:0.7,cover:0.6,
-    treeline:0.78,relief:1,river:true,wall:true,erosion:1,palette:'auto',time:'auto',fog:0.35,weather:'clear',waterfalls:0};
-  if(has(/山城|山谷|河谷|盆地|谷地|山中.*(鎮|村)|(鎮|村).*山中/)){spec.recipe='valley';cues.push('山谷聚落');}
-  else if(has(/城|鎮|村|市|堡|聚落|街/)){spec.recipe='town';cues.push('城鎮');}
-  else if(has(/山|林|森|峰|嶺|荒野|峽谷|溪/)){spec.recipe='forest';cues.push('山林');}
-  if(has(/山城|險峻|峭壁|懸崖|陡|高聳|崇山/)){spec.relief=1.6;cues.push('地形起伏大');}
-  else if(has(/平原|平坦|草原/)){spec.relief=0.7;cues.push('地形平緩');}
-  if(has(/雪|冬|冰|寒/)){spec.palette='snow';cues.push('雪原色票');}
-  else if(has(/秋|楓|落葉/)){spec.palette='autumn';cues.push('秋楓色票');}
-  else if(has(/沙漠|綠洲|沙丘|荒漠/)){spec.palette='desert';cues.push('沙漠色票');}
-  else if(has(/賽博|霓虹|未來|夜城|科幻/)){spec.palette='cyber';cues.push('霓虹夜城');}
-  else if(has(/春|翠綠|青翠/)){spec.palette='meadow';}
-  if(has(/黃昏|夕陽|傍晚|落日/)){spec.time='dusk';cues.push('黃昏');}
-  else if(has(/清晨|黎明|日出|早晨|拂曉/)){spec.time='dawn';cues.push('清晨');}
-  else if(has(/正午|中午|白天|晴天/)){spec.time='day';}
-  if(has(/濃霧|大霧|雲海/)){spec.fog=0.9;cues.push('濃霧');}
-  else if(has(/霧|朦朧|煙雨|迷濛/)){spec.fog=0.85;cues.push('霧');}
-  else if(has(/晴朗|清澈|萬里/)){spec.fog=0.12;}
-  if(has(/下雪|飄雪|暴風雪|雪花/)){spec.weather='snow';cues.push('降雪');}
-  else if(has(/下雨|雨天|大雨|細雨|暴雨|煙雨|雨中/)){spec.weather='rain';cues.push('下雨');}
-  var wm=t.match(/([一二兩三四1-4])\s*(道|座|條|個|處)?\s*瀑布/);
-  if(wm){spec.waterfalls=Math.min(3,{'一':1,'二':2,'兩':2,'三':3,'四':3}[wm[1]]||+wm[1]||1);}
-  else if(has(/瀑布群|很多瀑布|許多瀑布|多道瀑布/))spec.waterfalls=3;
-  else if(has(/瀑布/))spec.waterfalls=1;
-  if(spec.waterfalls){cues.push('瀑布 ×'+spec.waterfalls);if(spec.relief<1.3)spec.relief=1.3;}
-  if(has(/(沒有|無|不要)(河|溪)/))spec.river=false;else if(has(/河|溪|江/)){spec.river=true;cues.push('河流');}
-  if(has(/(沒有|無|不要)城牆/)||(has(/村/)&&!has(/城牆|堡|要塞/)))spec.wall=false;
-  if(has(/城牆|城堡|要塞|堡壘/)){spec.wall=true;cues.push('城牆');}
-  if(has(/繁華|熱鬧|大城|都市|密集/)){spec.density=0.95;cues.push('建築密集');}
-  else if(has(/小村|寧靜|荒涼|稀疏|偏僻|小鎮/)){spec.density=0.42;cues.push('建築稀疏');}
-  if(has(/茂密|密林|原始林|森林/)){spec.cover=0.85;}
-  else if(has(/荒涼|光禿|稀疏的樹/)){spec.cover=0.3;}
-  if(has(/峽谷|溝壑|侵蝕|風化/)){spec.erosion=2;cues.push('強烈侵蝕');}
-  if(has(/廣闊|遼闊|大型|巨大/))spec.size=200;else if(has(/小巧|迷你|袖珍/))spec.size=110;
-  spec.summary='離線關鍵字解析：'+(cues.length?cues.join('、'):'沒有辨識到關鍵字，使用城鎮預設');
-  return spec;
-}
-function askClaudeWorld(text){
-  return fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
-      'content-type':'application/json','x-api-key':claudeCfg.key,'anthropic-version':'2023-06-01',
-      'anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:claudeCfg.model,max_tokens:1024,system:WORLD_SYSTEM,tools:[WORLD_TOOL],
-      tool_choice:{type:'tool',name:'build_world'},messages:[{role:'user',content:text}]})
-  }).then(function(r){return r.json().then(function(j){
-    if(!r.ok)throw new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));
-    var use=(j.content||[]).filter(function(b){return b.type==='tool_use'&&b.name==='build_world';})[0];
-    if(!use)throw new Error('Claude 沒有回傳 build_world');
-    return use.input;
-  });});
-}
-/* clamp whatever came back into the option ranges the recipes understand */
-function applyWorldSpec(spec,text){
-  var o=worldOpts,num=function(v,lo,hi,d){v=+v;return isFinite(v)?clamp(v,lo,hi):d;};
-  var key=RECIPES[spec.recipe]?spec.recipe:'town';
-  o.size=Math.round(num(spec.size,96,220,150)/4)*4;
-  o.density=+num(spec.density,0.2,1,0.7).toFixed(2);o.cover=+num(spec.cover,0,1,0.6).toFixed(2);
-  o.treeline=+num(spec.treeline,0.35,1,0.78).toFixed(2);o.relief=+num(spec.relief,0.5,1.8,1).toFixed(2);
-  o.river=spec.river!==false;o.wall=spec.wall!==false;
-  var er=num(spec.erosion,0,2,1);o.erosion=[0,0.5,1,2].reduce(function(a,b){return Math.abs(b-er)<Math.abs(a-er)?b:a;});
-  o.palette=PALETTES[spec.palette]?spec.palette:'auto';
-  o.time=['dawn','day','dusk'].indexOf(spec.time)>=0?spec.time:'auto';
-  o.fog=+num(spec.fog,0,1,0.35).toFixed(2);
-  o.weather=spec.weather==='rain'||spec.weather==='snow'?spec.weather:'clear';
-  o.waterfalls=Math.round(num(spec.waterfalls,0,3,0));
-  o.seed=hashStr(text);
-  runRecipe(key);
-  return key;
-}
-var worldPromptText='霧中的山城，有瀑布',worldPromptBusy=false,lastPromptNote='';
-function generateFromText(text){
-  text=(text||'').trim();if(!text||worldPromptBusy)return;
-  worldPromptText=text;
-  var useClaude=!!claudeCfg.key;
-  var go=function(spec,via){
-    var key=applyWorldSpec(spec,text);
-    lastPromptNote='<b>'+escapeHtml(spec.name||'')+'</b>（'+via+'）\n'+escapeHtml(spec.summary||'')+'\n'+
-      RECIPES[key].label+' · 起伏 ×'+worldOpts.relief+' · 霧 '+worldOpts.fog+' · 瀑布 '+worldOpts.waterfalls+
-      (worldOpts.weather!=='clear'?' · '+(worldOpts.weather==='rain'?'雨':'雪'):'')+' · seed '+worldOpts.seed;
-    renderWorldTab();
-  };
-  if(!useClaude){go(parseWorldText(text),'離線解析');return;}
-  worldPromptBusy=true;lastPromptNote='Claude 正在理解描述…';renderWorldTab();
-  askClaudeWorld(text).then(function(spec){worldPromptBusy=false;go(spec,'Claude · '+claudeCfg.model);},
-    function(err){worldPromptBusy=false;
-      toast('Claude 呼叫失敗：'+err.message+'，改用離線解析');
-      go(parseWorldText(text),'Claude 失敗（'+err.message+'），改用離線解析');});
-}
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-
-/* ---- the 世界 tab ---- */
-function fogOpt(){var f=worldOpts.fog;if(typeof f!=='number')return 'auto';
-  return [0.1,0.45,0.8].reduce(function(a,b){return Math.abs(b-f)<Math.abs(a-f)?b:a;}).toString();}
-function renderWorldTab(){
-  var el=$('tabWorld');if(!el)return;el.innerHTML='';
-  var h0=document.createElement('h3');h0.textContent='用一句話生成世界';el.appendChild(h0);
-  var ta=document.createElement('textarea');ta.id='worldPrompt';ta.className='world-prompt';ta.rows=2;
-  ta.placeholder='例：霧中的山城，有瀑布';ta.value=worldPromptText;ta.setAttribute('aria-label','世界描述');
-  ta.addEventListener('input',function(){worldPromptText=ta.value;});
-  ta.addEventListener('keydown',function(ev){ev.stopPropagation();
-    if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)){ev.preventDefault();generateFromText(ta.value);}});
-  el.appendChild(ta);
-  var gb=document.createElement('button');gb.type='button';gb.className='pbtn surprise';gb.id='btnWorldPrompt';
-  gb.disabled=worldPromptBusy;
-  gb.innerHTML=icon('sparkle')+(worldPromptBusy?'生成中…':(claudeCfg.key?'用 Claude 生成':'生成（離線解析）'));
-  gb.addEventListener('click',function(){generateFromText(ta.value);});el.appendChild(gb);
-  var chips=document.createElement('div');chips.className='prompt-chips';
-  ['霧中的山城，有瀑布','黃昏的沙漠綠洲小鎮','下雪的針葉林高山，三道瀑布','秋天的河谷小村，沒有城牆','繁華的霓虹夜城'].forEach(function(ex){
-    var c=document.createElement('button');c.type='button';c.className='prompt-chip';c.textContent=ex;
-    c.addEventListener('click',function(){generateFromText(ex);});chips.appendChild(c);});
-  el.appendChild(chips);
-  if(lastPromptNote){var pn=document.createElement('p');pn.className='gate-result';pn.id='promptNote';pn.innerHTML=lastPromptNote;el.appendChild(pn);}
-  var det=document.createElement('details');det.className='claude-cfg';
-  det.innerHTML='<summary>Claude 設定'+(claudeCfg.key?'（已設定金鑰）':'（未設定：使用離線關鍵字解析）')+'</summary>';
-  var kl=document.createElement('label');kl.textContent='Anthropic API 金鑰';
-  var ki=document.createElement('input');ki.type='password';ki.id='claudeKey';ki.autocomplete='off';ki.placeholder='sk-ant-…';ki.value=claudeCfg.key;
-  ki.addEventListener('keydown',function(ev){ev.stopPropagation();});
-  ki.addEventListener('change',function(){claudeCfg.key=ki.value.trim();saveClaudeCfg();renderWorldTab();});
-  var ml=document.createElement('label');ml.textContent='模型';
-  var ms=document.createElement('select');ms.id='claudeModel';
-  [['claude-opus-5-5','Claude Opus 5.5（最準）'],['claude-sonnet-5-5','Claude Sonnet 5.5（較快）'],['claude-haiku-5-5','Claude Haiku 5.5（最快）']].forEach(function(m){
-    var op=document.createElement('option');op.value=m[0];op.textContent=m[1];ms.appendChild(op);});
-  ms.value=claudeCfg.model;ms.addEventListener('change',function(){claudeCfg.model=ms.value;saveClaudeCfg();});
-  var rl=document.createElement('label');rl.style.cssText='display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--panel-muted)';
-  var rc=document.createElement('input');rc.type='checkbox';rc.checked=claudeCfg.remember;
-  rc.addEventListener('change',function(){claudeCfg.remember=rc.checked;saveClaudeCfg();});
-  rl.appendChild(rc);rl.appendChild(document.createTextNode(' 記住金鑰（只存在這個瀏覽器）'));
-  var cn=document.createElement('p');cn.className='panel-note';
-  cn.textContent='金鑰只會從你的瀏覽器直接送到 api.anthropic.com，不經過其他伺服器。Claude 只負責把描述轉成下方的配方參數，世界本身仍由固定 seed 的程序化配方生成，所以同一句話會得到同一個世界。';
-  var c1=document.createElement('div');c1.className='ctl';c1.appendChild(kl);c1.appendChild(ki);
-  var c2=document.createElement('div');c2.className='ctl';c2.appendChild(ml);c2.appendChild(ms);
-  [c1,c2,rl,cn].forEach(function(n){det.appendChild(n);});
-  el.appendChild(det);
-  var h=document.createElement('h3');h.textContent='世界配方（一鍵生成）';el.appendChild(h);
-  var grid=document.createElement('div');grid.className='recipe-grid';
-  Object.keys(RECIPES).forEach(function(key){
-    var r=RECIPES[key],b=document.createElement('button');b.type='button';
-    b.className='recipe-card'+(worldOpts.recipe===key?' active':'');
-    b.innerHTML=icon(r.icon)+'<span class="rc-title">'+r.label+'</span><span class="rc-desc">'+r.desc+'</span>';
-    b.addEventListener('click',function(){runRecipe(key);});
-    grid.appendChild(b);
-  });
-  el.appendChild(grid);
-  var sb=document.createElement('button');sb.type='button';sb.className='pbtn surprise';
-  sb.innerHTML=icon('sparkle')+'給我驚喜（隨機配方＋參數）';
-  sb.addEventListener('click',surpriseMe);el.appendChild(sb);
-  var rep=document.createElement('p');rep.className='gate-result';rep.id='recipeReport';
-  rep.innerHTML=lastRecipeReport||'點上面任一張卡就會生成；調整下方參數後再點一次即可重生。';
-  el.appendChild(rep);
-  var h2=document.createElement('h3');h2.textContent='配方參數';el.appendChild(h2);
-  var palOpts=[['auto','自動（依配方）']].concat(Object.keys(PALETTES).map(function(k){return[k,PALETTES[k].label];}));
-  var defs=[
-    [N('seed','世界種子',worldOpts.seed),'seed'],
-    [R('size','世界大小（公尺）',96,220,4,worldOpts.size),'size'],
-    [R('density','建築密度',0.2,1,0.05,worldOpts.density),'density'],
-    [R('cover','森林覆蓋',0,1,0.05,worldOpts.cover),'cover'],
-    [R('treeline','林線（海拔比例）',0.35,1,0.01,worldOpts.treeline),'treeline'],
-    [S('erosion','水力侵蝕（山林／山谷）',[['0','關閉'],['0.5','輕微'],['1','標準'],['2','強烈']],String(worldOpts.erosion)),'erosion'],
-    [T('river','河流',worldOpts.river),'river'],
-    [T('wall','城牆與城門（城鎮）',worldOpts.wall),'wall'],
-    [S('palette','色票',palOpts,worldOpts.palette),'palette'],
-    [S('time','時段',[['auto','自動'],['dawn','清晨'],['day','白天'],['dusk','黃昏']],worldOpts.time),'time'],
-    [R('relief','地形起伏倍率',0.5,1.8,0.05,worldOpts.relief),'relief'],
-    [R('waterfalls','瀑布數量',0,3,1,worldOpts.waterfalls),'waterfalls'],
-    [S('fog','霧',[['auto','自動'],['0.1','晴朗'],['0.45','薄霧'],['0.8','濃霧']],fogOpt()),'fog'],
-    [S('weather','天氣',[['clear','晴'],['rain','雨'],['snow','雪']],worldOpts.weather),'weather']
-  ];
-  defs.forEach(function(d){
-    el.appendChild(buildControl(d[0],function(){return d[1]==='erosion'?String(worldOpts.erosion):d[1]==='fog'?fogOpt():worldOpts[d[1]];},
-      function(v){worldOpts[d[1]]=d[1]==='erosion'?parseFloat(v):d[1]==='fog'?(v==='auto'?'auto':parseFloat(v)):v;}));
-  });
-  var row=document.createElement('div');row.className='btn-row';
-  var again=document.createElement('button');again.type='button';again.className='pbtn';again.textContent='用目前參數重生';
-  again.addEventListener('click',function(){runRecipe(worldOpts.recipe);});
-  var next=document.createElement('button');next.type='button';next.className='pbtn';next.textContent='換一個 seed';
-  next.addEventListener('click',function(){runRecipe(worldOpts.recipe,Math.floor(Math.random()*1e6));});
-  row.appendChild(again);row.appendChild(next);el.appendChild(row);
-  var note=document.createElement('p');note.className='panel-note';
-  note.textContent='配方只產生一般地圖資料：地形參數、雕刻層、地表繪製、道路折線、生態參數與物件清單。生成後每棟房子、每段城牆都能點選改參數，也能存成 map.json、匯出 GLB。';
-  el.appendChild(note);
-}
-
-/* ---- biome scatter: forest patches by noise, species by altitude, treeline, boulders on steep ground ---- */
-var pineFoliageGeo=null,shroomGeo=null;
-function biomeScatter(rng,pal,instanced){
-  var mp=mapParams,b=mp.biome,size=mp.size,wl=mp.waterLevel,seed=mp.seed+mp.scatterSeed;
-  var span=Math.max(1,heightPercentile(0.985)-wl);
-  var occ=new Lots();objects.forEach(function(rec){occ.add(rec.x,rec.z,(rec.footprint||1)*rec.scale+0.5);});
-  var dens=Math.max(0.05,(mp.scatter.tree||0)/55),spacing=2.5/Math.sqrt(dens),half=size*0.48;
-  var cover=clamp(b.cover!=null?b.cover:0.6,0,1),tl=b.treeline!=null?b.treeline:0.78,patch=b.patch||1;
-  var rockK=(mp.scatter.rock||0)/30,flowerK=(mp.scatter.flower||0)/50;
-  var broad=[],pine=[],bush=[],shroom=[],rocks=[],flowers=[];
-  var snowy=mp.palette==='snow',autumn=mp.palette==='autumn';
-  if(!(mp.scatter.tree>0))cover=0;
-  for(var gz=-half;gz<half;gz+=spacing)for(var gx=-half;gx<half;gx+=spacing){
-    var x=gx+rng()*spacing,z=gz+rng()*spacing,r=rng(),r2=rng(),r3=rng();
-    var h=heightAt(x,z);if(h<wl+0.3)continue;
-    var t=(h-wl)/span,slope=slopeAt(x,z);
-    if(roadClearance(x,z,4)<1.1)continue;
-    var clr=1;
-    (b.clear||[]).forEach(function(c){clr=Math.min(clr,smoothstep(c.r*0.8,c.r*1.2,Math.hypot(x-c.x,z-c.z)));});
-    var m=(valueNoise(x*0.028*patch,z*0.028*patch,seed+77)*0.65+valueNoise(x*0.09,z*0.09,seed+91)*0.35+1)/2;
-    var forest=smoothstep(1-cover-0.1,1-cover+0.1,m)*(1-smoothstep(tl-0.05,tl+0.03,t))*(1-smoothstep(0.7,1.05,slope))*clr;
-    if(r<forest){
-      if(!occ.free(x,z,0.7))continue;
-      var pineP=clamp(smoothstep(0.15,0.5,t)*0.9+0.06+(snowy?0.45:0),0,0.97);
-      var s=(0.8+r2*0.55)*lerp(1,0.55,smoothstep(tl-0.2,tl,t));
-      var it={x:x,z:z,h:h,s:s,rot:r2*6.283,r:r3,t:t};
-      (rng()<pineP?pine:broad).push(it);
-      if(rng()<0.2*Math.max(0.3,flowerK)){var bx=x+(rng()-0.5)*2.4,bz=z+(rng()-0.5)*2.4;
-        bush.push({x:bx,z:bz,h:heightAt(bx,bz),s:0.45+rng()*0.5,rot:rng()*6.283,r:rng()});}
-      if(b.shrooms&&rng()<0.07){var mx=x+(rng()-0.5)*1.8,mz=z+(rng()-0.5)*1.8;
-        shroom.push({x:mx,z:mz,h:heightAt(mx,mz),s:0.5+rng()*0.6,rot:rng()*6.283,r:rng()});}
-    }else if(t<tl&&slope<0.32&&clr>0.5&&r3<0.07*flowerK*(1-forest)){
-      flowers.push({x:x,z:z,h:h,s:0.75+r2*0.6,rot:r2*6.283,r:rng()});
-    }
-    if(rng()<0.1*rockK*(smoothstep(0.55,0.9,slope)+smoothstep(tl-0.05,tl+0.1,t)*0.8+0.08)&&occ.free(x,z,0.8)){
-      rocks.push({x:x,z:z,h:h,s:0.7+r2*(t>tl?1.4:0.8),rot:r2*6.283,r:r3});
-    }
-  }
-  var leaf=new THREE.Color(pal.leaf),pineCol=new THREE.Color('#2e5d43').lerp(new THREE.Color(pal.leaf),0.2);
-  var white=new THREE.Color(pal.peak),autumnCols=['#d2691e','#c9a227','#b3543f','#8a9a3a','#e08a3c'];
-  // broadleaf: trunk + two canopy lobes
-  instanced(new THREE.CylinderGeometry(0.13,0.24,1,6),M('#6b4a2f',{flat:true}),broad,function(sp,d){
-    d.position.set(sp.x,sp.h+1*sp.s,sp.z);d.scale.set(sp.s,2*sp.s,sp.s);d.rotation.y=sp.rot;});
-  function leafColor(sp,c){
-    if(autumn&&sp.r<0.75)c.set(autumnCols[Math.floor(sp.r*7)%autumnCols.length]);else c.copy(leaf);
-    c.offsetHSL((sp.r-0.5)*0.04,0,(sp.r-0.5)*0.12);}
-  instanced(new THREE.IcosahedronGeometry(1,0),M('#ffffff',{flat:true,rough:0.95}),broad,function(sp,d){
-    d.position.set(sp.x,sp.h+2.9*sp.s,sp.z);d.scale.set(1.3*sp.s,1.45*sp.s,1.3*sp.s);d.rotation.set(sp.r*2,sp.rot,0);},leafColor);
-  instanced(new THREE.IcosahedronGeometry(1,0),M('#ffffff',{flat:true,rough:0.95}),broad,function(sp,d){
-    d.position.set(sp.x+Math.cos(sp.rot)*0.7*sp.s,sp.h+3.7*sp.s,sp.z+Math.sin(sp.rot)*0.7*sp.s);
-    d.scale.setScalar(0.85*sp.s);d.rotation.set(sp.r*3,sp.rot*2,0);},
-    function(sp,c){leafColor(sp,c);c.offsetHSL(0,0,0.04);});
-  // conifers: trunk + three stacked cones baked into one geometry
-  if(!pineFoliageGeo){
-    var cones=[[1.25,1.8,1.55],[0.95,1.55,2.45],[0.62,1.3,3.3]].map(function(c){
-      var g=new THREE.ConeGeometry(c[0],c[1],8);return{geo:g,matrix:new THREE.Matrix4().makeTranslation(0,c[2],0)};});
-    pineFoliageGeo=mergeGeometries(cones);cones.forEach(function(c){c.geo.dispose();});
-  }
-  instanced(new THREE.CylinderGeometry(0.1,0.18,1,6),M('#5d4028',{flat:true}),pine,function(sp,d){
-    d.position.set(sp.x,sp.h+0.6*sp.s,sp.z);d.scale.set(sp.s,1.2*sp.s,sp.s);});
-  instanced(pineFoliageGeo.clone(),M('#ffffff',{flat:true,rough:0.92}),pine,function(sp,d){
-    d.position.set(sp.x,sp.h,sp.z);d.scale.set(sp.s,sp.s*(1.05+sp.r*0.3),sp.s);d.rotation.y=sp.rot;},
-    function(sp,c){c.copy(pineCol).offsetHSL((sp.r-0.5)*0.03,0,(sp.r-0.5)*0.1);
-      var frost=snowy?0.08+smoothstep(0.35,tl,sp.t)*0.42:smoothstep(tl-0.14,tl,sp.t)*0.3;
-      c.lerp(white,frost);});
-  instanced(new THREE.IcosahedronGeometry(0.6,0),M('#ffffff',{flat:true,rough:1}),bush,function(sp,d){
-    d.position.set(sp.x,sp.h+0.25*sp.s,sp.z);d.scale.set(sp.s*1.3,sp.s*0.8,sp.s*1.3);d.rotation.y=sp.rot;},
-    function(sp,c){c.copy(leaf).offsetHSL(0,0,-0.06+(sp.r-0.5)*0.08);});
-  if(shroom.length){
-    if(!shroomGeo){shroomGeo=mergeGeometries([
-      {geo:new THREE.CylinderGeometry(0.05,0.07,0.32,6),matrix:new THREE.Matrix4().makeTranslation(0,0.16,0)},
-      {geo:new THREE.SphereGeometry(0.17,8,4,0,Math.PI*2,0,Math.PI/2),matrix:new THREE.Matrix4().makeTranslation(0,0.3,0)}]);}
-    instanced(shroomGeo.clone(),M(pal.crystal,{emissive:pal.crystal,ei:0.9,rough:0.5}),shroom,function(sp,d){
-      d.position.set(sp.x,sp.h,sp.z);d.scale.setScalar(sp.s);d.rotation.y=sp.rot;});
-  }
-  instanced(new THREE.DodecahedronGeometry(0.62,0),M('#ffffff',{flat:true,rough:1}),rocks,function(sp,d){
-    d.position.set(sp.x,sp.h+0.15*sp.s,sp.z);d.scale.set(sp.s*1.25,sp.s*0.8,sp.s);d.rotation.set(sp.r*3,sp.rot,sp.r*2);},
-    function(sp,c){c.set(pal.rock).offsetHSL(0,0,(sp.r-0.5)*0.1);});
-  instanced(new THREE.CylinderGeometry(0.025,0.04,0.55,5),M('#3f7d3a'),flowers,function(sp,d){
-    d.position.set(sp.x,sp.h+0.27*sp.s,sp.z);d.scale.set(1,sp.s,1);});
-  var petalColors=['#e85d75','#f2b134','#ffffff','#9b7ede','#ff8c42','#57d9c5'];
-  instanced(new THREE.IcosahedronGeometry(0.15,0),M('#ffffff',{flat:true}),flowers,function(sp,d){
-    d.position.set(sp.x,sp.h+0.58*sp.s,sp.z);d.scale.set(sp.s,sp.s*0.75,sp.s);d.rotation.y=sp.rot;},
-    function(sp,c){c.set(petalColors[Math.floor(sp.r*petalColors.length)%petalColors.length]);});
-  return broad.length+pine.length+bush.length+shroom.length+rocks.length+flowers.length;
 }
 
 /* ---------------- init ---------------- */
@@ -5039,14 +4872,15 @@ buildPalette();
 buildBrushPalette();
 renderMapTab();
 renderBrushTab();
-renderWorldTab();
-runRecipe('town');
+loadVillage();
 historyStack=[];historyIdx=-1;recordHistory();
 lastSavedSnapshot=historyStack[historyIdx];
 setMode('place');
-resize();
+buildGameUI();
 applyQuality();
 drawMinimap();
+setAppMode('game'); // land on 世界畫筆 start screen; editor is one switch away
+resize();
 animate();
 })();
 </script>
