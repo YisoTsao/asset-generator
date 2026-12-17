@@ -1,5 +1,17 @@
 # ASSET_GENERATOR - 通用 3D 資產生產器
 
+## 造景室
+
+[開啟線上編輯器](https://yisotsao.github.io/asset-generator/site/) · [開啟原型與世界畫筆](https://yisotsao.github.io/asset-generator/editor/prototype.html)
+
+在「資產工作區」套用風格預設，或進入「地圖生成」編輯場景。按 1、2、3 切換俯視、斜視與自由視角，點小地圖定位。漫遊與飛行以 WASD 移動、拖曳轉向、Shift 加速，飛行時按 Q／E 降低或升高，Esc 回到編輯視角。預覽無碰撞。用「檔案與匯出」保存 map.json v2，外部 GLB 需另外保留。
+
+使用 Node.js 22.22 或相容版本。執行 `npm ci` 後以 `npm run dev -- --port 5186 --strictPort` 啟動。另開終端執行 `npm test` 和 `npm run e2e`，瀏覽器測試使用本機 Chrome。Apple Silicon 可用 `METAL_TEST=1 npm run e2e` 測試 Metal。
+
+Vite 以 `editor/entry.html` 作為編輯器入口。`npm run build` 產出本機 `dist/`。GitHub Pages 從 main 根目錄發布，根頁導向 `site/`。更新正式版時執行 `npm run pages` 並提交整個 `site/` 和原始碼。
+
+## Python 資產管線
+
 不是某個遊戲的專用工具。目標：一套參數化生產線，輸入參數（或文字/參考圖由 Claude 轉成參數），
 輸出可直接進遊戲引擎的 3D 資產：GLB + 預覽圖 + 驗證報告，之後接 Blender 後製與 Unity/Unreal 匯入。
 

@@ -1,0 +1,148 @@
+@import "tailwindcss" source(".");
+body {
+  background: #151b22;
+  color: #dde5ee;
+  font: 14px system-ui;
+}
+header,
+footer {
+  padding: 14px 22px;
+  border-block: 1px solid #303843;
+}
+header {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+footer,
+small {
+  color: #a5bbc7;
+  font-size: 12px;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+small {
+  z-index: 1;
+  pointer-events: none;
+}
+aside {
+  background: #1c232d;
+  padding: 18px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #425263 transparent;
+}
+h2 {
+  font-weight: 650;
+  letter-spacing: 0.05em;
+}
+h3 {
+  margin: 17px 0 6px;
+  font-size: 12px;
+  color: #91a8bc;
+  border-bottom: 1px solid #313e4c;
+  padding-bottom: 7px;
+}
+button,
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  font-size: 13px;
+}
+button {
+  padding: 0 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin: 3px 0;
+}
+button:hover {
+  background: #293441;
+}
+[aria-pressed="true"] {
+  background: #234741;
+  color: #8af0cb;
+}
+input,
+select {
+  accent-color: #69d5b2;
+  cursor: pointer;
+}
+select,
+input[type="number"],
+input[type="color"] {
+  background: #111820;
+  padding: 4px 7px;
+  border-radius: 5px;
+}
+input[type="number"] {
+  text-align: right;
+  width: 67px;
+  cursor: text;
+}
+input[type="number"]:only-child {
+  width: 130px;
+}
+input[type="range"] {
+  width: 116px;
+  margin-left: auto;
+  margin-right: 10px;
+}
+footer {
+  display: flex;
+  gap: 25px;
+}
+#fps {
+  margin-left: auto;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  padding: 4px 14px;
+  gap: 6px;
+  background: #10161d;
+  flex-wrap: wrap;
+}
+.tools button {
+  width: auto;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+aside button {
+  padding: 0 7px;
+}
+.viewTools {
+  background: #202933;
+  gap: 3px;
+  padding-block: 0;
+}
+.viewTools button {
+  font-size: 12px;
+  min-height: 30px;
+}
+.viewTools select {
+  font-size: 12px;
+}
+.mini {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  z-index: 2;
+  width: clamp(96px, 19%, 184px);
+  cursor: crosshair;
+  background: #1b3836ed;
+  outline: 1px solid #9cbbb9;
+  border-radius: 9px;
+  box-shadow: 0 4px 16px #0004;
+}
+main small {
+  background: #111a24bc;
+  padding: 5px 8px;
+  border-radius: 5px;
+}
