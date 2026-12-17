@@ -95,7 +95,17 @@
   .recipe-card.active{ border-color:var(--accent); background:#17352c; }
   .rc-title{ font-size:14px; font-weight:900; }
   .rc-desc{ font-size:12px; line-height:1.55; color:var(--panel-muted); }
-  .pbtn.surprise{ width:100%; justify-content:center; border-color:var(--accent); color:#c9f5e6;
+  .world-prompt{width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:14px;padding:8px 10px;
+  border-radius:8px;border:1px solid var(--panel-line);background:rgba(255,255,255,.05);color:var(--panel-ink);margin-bottom:8px}
+.prompt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.prompt-chip{font:inherit;font-size:12px;padding:4px 9px;border-radius:999px;border:1px solid var(--panel-line);
+  background:transparent;color:inherit;cursor:pointer;opacity:.85}
+.prompt-chip:hover{opacity:1;border-color:var(--accent)}
+.claude-cfg{margin:6px 0 10px;font-size:13px;color:var(--panel-ink)}
+.claude-cfg summary{cursor:pointer;opacity:.85;padding:4px 0}
+.claude-cfg input[type=password],.claude-cfg select{width:100%;box-sizing:border-box;margin:4px 0 8px}
+.claude-cfg input[type=password]{font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--panel-line);background:rgba(255,255,255,.05);color:var(--panel-ink)}
+.pbtn.surprise{ width:100%; justify-content:center; border-color:var(--accent); color:#c9f5e6;
     background:linear-gradient(135deg,#17352c,#1f262f); }
   .pbtn.surprise svg{ color:var(--accent); }
   .ctl{ margin:0 0 13px; }
@@ -823,6 +833,9 @@ var SCHEMAS={
     R('width','門洞寬',3,10,0.1,7),R('height','高度',4,10,0.1,6.5),T('roof','塔頂',true),T('banner','旗幟',true),
     C('color','石材顏色','#b9ae98'),C('roofColor','塔頂顏色','#5d4a3a'),C('bannerColor','旗幟顏色','#b3543f'),
     N('seed','隨機種子',1)]},
+  waterfall:{label:'瀑布',cat:'花草',params:[
+    R('height','落差',2,16,0.1,7),R('width','水幕寬',1,7,0.1,3),R('pool','水潭半徑',1.2,5,0.1,2.6),
+    C('color','水色','#7cc4dc'),C('rockColor','岩石顏色','#7d7a72'),N('seed','隨機種子',3)]},
   imported:{label:'外部 GLB',cat:'道具',params:[
     C('placeholderColor','佔位顏色（重整後）','#9db3a8')]}
 };
@@ -834,6 +847,7 @@ var ICONS={
   tower:'<path d="M9 21V9l3-5 3 5v12M9 21h6M12 12v3"/>',
   wall:'<path d="M3 20V9h3v2h3V9h3v2h3V9h3v2h3v9zM3 15h18"/>',
   gate:'<path d="M4 21V8h3V5h2v3h6V5h2v3h3v13zM9 21v-5a3 3 0 0 1 6 0v5"/>',
+  waterfall:'<path d="M4 4h16M7 4v9M12 4v11M17 4v9M4 19c2-2 4-2 6 0s4 2 6 0 4-2 4-2"/>',
   castle:'<path d="M3 21V10h2V7h2v3h2V5h2v2h2V5h2v5h2V7h2v3h2v11zM10 21v-4a2 2 0 0 1 4 0v4"/>',
   sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   warehouse:'<path d="M3 21V10l9-5 9 5v11M7 21v-7h10v7M7 17h10"/>',
@@ -871,6 +885,21 @@ function M(color,opts){
   if(opts.emissive){m.emissive=new THREE.Color(opts.emissive);m.emissiveIntensity=opts.ei!=null?opts.ei:0.8;}
   if(opts.opacity!=null&&opts.opacity<1){m.transparent=true;m.opacity=opts.opacity;}
   matCache[key]=m;return m;
+}
+var waterfallTex=null,waterfallMats={};
+function waterfallMat(color){
+  if(!waterfallTex){
+    var cv=document.createElement('canvas');cv.width=64;cv.height=128;var cx=cv.getContext('2d'),r=mulberry32(42);
+    cx.fillStyle='rgb(200,225,235)';cx.fillRect(0,0,64,128);
+    for(var i=0;i<90;i++){var x=r()*64,y=r()*128,l=12+r()*40,a=0.25+r()*0.6;
+      cx.fillStyle='rgba(255,255,255,'+a.toFixed(2)+')';cx.fillRect(x,y,1+r()*2,l);cx.fillRect(x,y-128,1+r()*2,l);}
+    waterfallTex=new THREE.CanvasTexture(cv);waterfallTex.wrapS=waterfallTex.wrapT=THREE.RepeatWrapping;
+    waterfallTex.colorSpace=THREE.SRGBColorSpace;
+  }
+  if(!waterfallMats[color])waterfallMats[color]=new THREE.MeshStandardMaterial({color:new THREE.Color(color),map:waterfallTex,
+    transparent:true,opacity:0.88,roughness:0.25,metalness:0,emissive:new THREE.Color(color),emissiveIntensity:0.18,
+    side:THREE.DoubleSide,depthWrite:false});
+  return waterfallMats[color];
 }
 function shade(hex,amt){var c=new THREE.Color(hex);c.offsetHSL(0,0,amt);return '#'+c.getHexString();}
 function mesh(geo,mat,x,y,z){var m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);m.castShadow=true;m.receiveShadow=true;return m;}
@@ -1194,6 +1223,27 @@ var GENERATORS={
     for(var i=0;i<n;i++){var x=lerp(-W/2+0.35,W/2-0.35,i/(n-1));
       [-1,1].forEach(function(f){g.add(B(0.55,0.7,0.4,p.color,x,H+0.6,f*(D/2-0.2),{flat:true}));});}
     return{group:g,footprint:W/2+tw};
+  },
+  waterfall:function(p){
+    var g=new THREE.Group(),H=p.height,W=p.width,Rp=p.pool,face=-Rp+0.35,rng=mulberry32(p.seed*977+5);
+    var geo=new THREE.PlaneGeometry(W,H+0.4,1,8),pos=geo.attributes.position,uv=geo.attributes.uv;
+    for(var i=0;i<pos.count;i++){ // the sheet leaves the lip, then falls slightly away from the cliff
+      var t=clamp((pos.getY(i)+(H+0.4)/2)/(H+0.4),0,1);
+      pos.setXYZ(i,pos.getX(i)*(1+0.12*(1-t)),t*(H+0.4)-0.2,face+0.55*Math.sqrt(1-t));
+      uv.setXY(i,uv.getX(i)*Math.max(1,W/2),uv.getY(i)*(H+0.4)/3);
+    }
+    geo.computeVertexNormals();
+    var sheet=new THREE.Mesh(geo,waterfallMat(p.color));sheet.renderOrder=2;g.add(sheet);
+    g.add(B(W*0.92,0.06,2.6,p.color,0,H+0.02,face-1.3,{opacity:0.85,rough:0.2}));
+    g.add(CY(Rp,Rp*0.9,0.1,18,p.color,0,0.52,0,{opacity:0.82,rough:0.15}));
+    for(var f=0;f<7;f++){var fx=(rng()-0.5)*W,fs=0.35+rng()*0.45;
+      g.add(mesh(new THREE.IcosahedronGeometry(fs,0),M('#f4fbff',{opacity:0.7,rough:0.6,flat:true}),fx,0.6,face+0.5+rng()*0.9));}
+    for(var m=0;m<3;m++)g.add(SP(0.9+rng()*0.7,'#eef7fb',(rng()-0.5)*W,1.1+rng()*0.8,face+1.2+rng(),{opacity:0.22,rough:1}));
+    for(var r=0;r<6;r++){var side=r%2?1:-1,top=r<4,rs=0.45+rng()*0.5;
+      var rk=mesh(new THREE.DodecahedronGeometry(rs,0),M(p.rockColor,{flat:true}),
+        side*(top?W/2+0.3+rng()*0.4:Rp*0.9+rng()*0.4),top?H+0.1:0.45,top?face-0.6-rng()*1.6:(rng()-0.5)*Rp);
+      rk.rotation.set(rng()*3,rng()*3,0);g.add(rk);}
+    return{group:g,footprint:Math.max(W/2,Rp)+0.5,anim:{flow:true}};
   },
   imported:function(p){
     var g=new THREE.Group();
@@ -2723,7 +2773,7 @@ function pickTerrain(e){
 var downPos=null,dragging=null,dragMoved=false,dragStart=null,dragOffsets=[];
 var painting=false,paintPoint=null,lastStamp=null,strokeChanged=false;
 var boxStart=null,walkLook=null;
-var FOOTPRINT_EST={house:3.7,tower:2.6,warehouse:5,tree:2.1,pine:1.7,flower:0.75,grass:0.9,mushroom:0.9,crystal:1,rock:1.25,human:0.5,robot:0.5,lamp:0.45,crate:0.8,barrel:0.45,fence:2.4,car:2.6,imported:1.2,wall:4,gate:5};
+var FOOTPRINT_EST={house:3.7,tower:2.6,warehouse:5,tree:2.1,pine:1.7,flower:0.75,grass:0.9,mushroom:0.9,crystal:1,rock:1.25,human:0.5,robot:0.5,lamp:0.45,crate:0.8,barrel:0.45,fence:2.4,car:2.6,imported:1.2,wall:4,gate:5,waterfall:3};
 function stampBrush(kind,pt){
   if(kind==='scatter')return paintScatter(pt);
   if(kind==='erase')return paintErase(pt);
@@ -3326,7 +3376,7 @@ function drawMinimap(){
     ctx.fillRect(i*cell,j*cell,cell+1,cell+1);
   }
   (mapParams.roads||[]).forEach(function(rd){
-    ctx.strokeStyle=rd.kind==='trail'?'#c9a46a':'#d8d2c4';ctx.lineWidth=Math.max(1,rd.w/size*W);
+    ctx.strokeStyle=rd.kind==='trail'?'#c9a46a':rd.kind==='stream'?'#5fb3d4':'#d8d2c4';ctx.lineWidth=Math.max(1,rd.w/size*W);
     ctx.lineJoin='round';ctx.beginPath();
     rd.pts.forEach(function(p,i){var px=(p[0]/size+0.5)*W,py=(p[1]/size+0.5)*H;if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);});
     ctx.stroke();
@@ -3773,6 +3823,7 @@ function animate(){
     });
     objects.forEach(function(rec){if(rec.anim&&rec.kit&&rec.group.visible)kitPlace(rec);});
     if(waterMesh)waterMesh.position.y=mapParams.waterLevel+Math.sin(t*0.9)*0.03;
+    if(waterfallTex)waterfallTex.offset.y=(t*1.1)%1;
     if(crystalScatterMat)crystalScatterMat.emissiveIntensity=0.5+Math.sin(t*2.1)*0.18;
     if(selRing.visible)selRing.material.opacity=0.75+Math.sin(t*4)*0.25;
   }
@@ -3885,7 +3936,8 @@ function forCellsNear(x,z,r,fn){
 var ROAD_KINDS={
   main:{label:'幹道',color:'#7a776d',edge:'#5e5b53'},
   street:{label:'街道',color:'#9c9180',edge:'#7d7363'},
-  trail:{label:'山徑',color:'#b39466',edge:'#94784f'}
+  trail:{label:'山徑',color:'#b39466',edge:'#94784f'},
+  stream:{label:'溪流',color:null,edge:null,water:true} // colour follows the palette's water
 };
 var roadsGroup=null;
 var roadMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,metalness:0,
@@ -3932,24 +3984,28 @@ function buildRoads(){
   roads.forEach(function(rd){
     var kind=ROAD_KINDS[rd.kind]||ROAD_KINDS.street,hw=rd.w/2;
     var s=pathSamples(rd,1);if(s.length<2)return;
-    var base=new THREE.Color(kind.color),edge=new THREE.Color(kind.edge);
+    var wcol=PALETTES[mapParams.palette].water,stream=!!kind.water;
+    var base=new THREE.Color(kind.color||wcol),edge=new THREE.Color(kind.edge||wcol);
+    if(stream){base.offsetHSL(0,0.05,0.08);edge.offsetHSL(0,-0.1,0.18);}
     var lift=rd.kind==='main'?0.06:0; // avenues sit on top where they cross streets: no z-fighting
     var pos=[],cols=[],idx=[];
     for(var i=0;i<s.length;i++){
       var a=s[Math.max(0,i-1)],b=s[Math.min(s.length-1,i+1)];
       var tx=b[0]-a[0],tz=b[1]-a[1],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;
       var nx=-tz,nz=tx,cx=s[i][0],cz=s[i][1];
-      var bridge=heightAt(cx,cz)<wl+0.15&&rd.kind!=='trail';
+      var bridge=heightAt(cx,cz)<wl+0.15&&rd.kind!=='trail'&&!stream;
+      var e=stream?0.3:0.6; // streams lie in their own groove: sample tighter so the banks do not lift them
       for(var c=0;c<=C;c++){
         var off=lerp(-hw,hw,c/C),x=cx+nx*off,z=cz+nz*off;
         // the terrain mesh interpolates linearly between ~0.85 m vertices, so it can sit above the analytic
         // height on convex ground: take the max of a small neighbourhood to keep the road on top
-        var gh=Math.max(heightAt(x,z),heightAt(x+0.6,z),heightAt(x-0.6,z),heightAt(x,z+0.6),heightAt(x,z-0.6));
+        var gh=Math.max(heightAt(x,z),heightAt(x+e,z),heightAt(x-e,z),heightAt(x,z+e),heightAt(x,z-e));
         var y=Math.max(gh+0.09+lift,wl+(bridge?0.5:0.12)+lift);
         pos.push(x,y,z);
         if(bridge)col.copy(wood).offsetHSL(0,0,(c%2?0.04:-0.02));
         else{col.copy(c===0||c===C?edge:base);
-          if(rd.kind==='trail')col.offsetHSL(0,0,(hash2(i,c,7)*0.05));}
+          if(rd.kind==='trail')col.offsetHSL(0,0,(hash2(i,c,7)*0.05));
+          if(stream)col.offsetHSL(0,0,hash2(i,c,11)*0.06);}
         cols.push(col.r,col.g,col.b);
       }
       if(bridge&&i%2===0)[-1,1].forEach(function(sd){
@@ -4262,15 +4318,16 @@ var RECIPES={
   valley:{label:'山谷小鎮',icon:'valley',desc:'群山環繞的盆地，河流穿鎮而過（自動架橋），山坡上是茂密森林。'}
 };
 var worldOpts={recipe:'town',seed:20261216,size:150,density:0.7,cover:0.6,treeline:0.78,river:true,wall:true,erosion:1,
-  palette:'auto',time:'auto'};
+  palette:'auto',time:'auto',relief:1,fog:'auto',weather:'clear',waterfalls:0};
 var lastRecipeReport='';
 
 function recipeBase(seed,o,terrain){
   mapParams=Object.assign({},mapParams,{
-    size:o.size,seed:seed,terrainType:terrain.type,amplitude:terrain.amp,hills:terrain.hills,
+    size:o.size,seed:seed,terrainType:terrain.type,amplitude:+(terrain.amp*(o.relief||1)).toFixed(2),hills:terrain.hills,
     waterLevel:terrain.water,palette:terrain.palette,plaza:terrain.plaza,
     scatter:{tree:55,rock:30,crystal:terrain.crystal||0,flower:50},scatterSeed:seed%100000,
-    roads:[],biome:null,weather:'clear',fog:terrain.fog!=null?terrain.fog:0.35,timeOfDay:terrain.time});
+    roads:[],biome:null,weather:o.weather==='rain'||o.weather==='snow'?o.weather:'clear',
+    fog:typeof o.fog==='number'?clamp(o.fog,0,1):terrain.fog!=null?terrain.fog:0.35,timeOfDay:terrain.time});
   setLayerRes(129);clearSculpt();clearPaint();
   clearObjects();nextId=1;
 }
@@ -4568,6 +4625,10 @@ function recipeForest(seed,o){
 
 function finishRecipe(key,seed,t0,summary){
   mapParams.scatterSeed=seed%100000;
+  if(worldOpts.waterfalls>0){
+    var wf=addWaterfalls(seed,worldOpts.waterfalls);
+    summary+='\n'+(wf.made?'瀑布 '+wf.made+' 道（落差 '+wf.drops.join(' / ')+' m，溪流流向低處）':'瀑布 ✗ 找不到夠陡的崖壁（試試提高地形起伏）');
+  }
   buildScatter();applyLayers();applyWeather();applySun();renderMapTab();select(null);
   recordHistory();updateStats();drawMinimap();
   var ms=Math.round(performance.now()-t0);
@@ -4594,14 +4655,249 @@ function surpriseMe(){
   worldOpts.cover=+(0.4+Math.random()*0.45).toFixed(2);
   worldOpts.treeline=+(0.62+Math.random()*0.26).toFixed(2);
   worldOpts.river=Math.random()<0.8;worldOpts.wall=Math.random()<0.75;
-  worldOpts.palette='auto';worldOpts.time='auto';
+  worldOpts.palette='auto';worldOpts.time='auto';worldOpts.fog='auto';worldOpts.weather='clear';
+  worldOpts.relief=+(0.85+Math.random()*0.6).toFixed(2);worldOpts.waterfalls=key==='town'?0:Math.floor(Math.random()*3);
   runRecipe(key);
   if(Math.random()<0.18){mapParams.weather=pick(Math.random,['rain','snow']);applyWeather();}
 }
 
+/* ---- waterfalls: pick a steep drop away from buildings and roads, carve a notch above the lip, a vertical
+   step, a plunge pool and a gorge, then let a stream find its way downhill to the water ---- */
+function addWaterfalls(seed,want){
+  var rng=mulberry32(seed*17+11),size=mapParams.size,wl=mapParams.waterLevel;
+  var span=Math.max(1,heightPercentile(0.985)-wl),occ=new Lots(),made=[],drops=[];
+  buildRoadIndex();
+  objects.forEach(function(rec){occ.add(rec.x,rec.z,(rec.footprint||1)*rec.scale+2);});
+  var cands=[];
+  for(var k=0;k<1400;k++){
+    var x=(rng()-0.5)*size*0.8,z=(rng()-0.5)*size*0.8,h=heightAt(x,z),t=(h-wl)/span;
+    if(t<0.14||t>0.85)continue;
+    var e=1.5,gx=(heightAt(x+e,z)-heightAt(x-e,z))/(2*e),gz=(heightAt(x,z+e)-heightAt(x,z-e))/(2*e),g=Math.hypot(gx,gz);
+    if(g<0.3)continue;
+    var dx=-gx/g,dz=-gz/g,drop=h-heightAt(x+dx*12,z+dz*12);
+    if(drop<3)continue;
+    var ok=true;
+    for(var sv=-10;sv<=22&&ok;sv+=4){var px=x+dx*sv,pz=z+dz*sv;
+      if(Math.abs(px)>size*0.47||Math.abs(pz)>size*0.47||roadClearance(px,pz,10)<7||!occ.free(px,pz,4))ok=false;}
+    if(ok)cands.push({x:x,z:z,dx:dx,dz:dz,h:h,drop:drop,score:drop+g*3+rng()*1.5});
+  }
+  cands.sort(function(a,b){return b.score-a.score;});
+  for(var c=0;c<cands.length&&made.length<want;c++){
+    var cd=cands[c];
+    if(made.some(function(m){return Math.hypot(m.x-cd.x,m.z-cd.z)<size*0.2;}))continue;
+    var W=+(2+rng()*2.4).toFixed(1),Rp=+clamp(W*0.8,2.2,3.4).toFixed(1),F=clamp(cd.drop*0.75,3.5,11),L1=9;
+    var hTop=cd.h,hBot=hTop-F,poolX=cd.x+cd.dx*(Rp+0.4),poolZ=cd.z+cd.dz*(Rp+0.4);
+    forCellsNear(cd.x,cd.z,36,function(id,d,w){
+      var vx=w.x-cd.x,vz=w.z-cd.z,s=vx*cd.dx+vz*cd.dz,q=Math.abs(-vx*cd.dz+vz*cd.dx);
+      if(s<-L1-3)return;
+      var floor=s<0?hTop-0.3:s<1?lerp(hTop-0.3,hBot,s):hBot+(s-1)*0.3;
+      if(s>=0)floor-=0.6*smoothstep(Rp+0.6,0,Math.hypot(w.x-poolX,w.z-poolZ));
+      var half=s<0?W/2+0.4:s<2*Rp+1?Rp+0.6:W/2+0.8,bank=s<0?2.5:3.5;
+      var wq=smoothstep(half+bank,half,q)*smoothstep(-L1-3,-L1,s)*smoothstep(34,28,s);
+      var cur=heightAt(w.x,w.z);if(floor<cur)sculptData[id]+=(floor-cur)*wq;
+    });
+    // the stream below: least-cost path downhill (climbing and crossing roads are expensive)
+    var N=61,hg=costGrid(N),cell=size/(N-1),sx=poolX+cd.dx*(Rp+1),sz=poolZ+cd.dz*(Rp+1);
+    var si=clamp(Math.round((sx/size+0.5)*(N-1)),0,N-1),sj=clamp(Math.round((sz/size+0.5)*(N-1)),0,N-1);
+    var path=leastCostPath(N,[sj*N+si],function(n){var i=n%N,j=(n/N)|0;
+        return hg[n]<wl+0.05||i===0||j===0||i===N-1||j===N-1;},
+      function(a,b,len){var bx=((b%N)/(N-1)-0.5)*size,bz=(((b/N)|0)/(N-1)-0.5)*size;
+        return len*(1+Math.max(0,hg[b]-hg[a])*25+(roadClearance(bx,bz,4)<1.5?15:0)+(occ.free(bx,bz,1)?0:30));});
+    var streams=[];
+    var up={kind:'stream',w:+(W*0.8).toFixed(1),pts:[[cd.x-cd.dx*(L1+1),cd.z-cd.dz*(L1+1)],[cd.x-cd.dx*0.2,cd.z-cd.dz*0.2]]};
+    streams.push(up);
+    if(path){
+      var down={kind:'stream',w:1.7,pts:resamplePath([[poolX,poolZ]].concat(path),4)};
+      // groove: a monotone falling profile so the water never runs uphill
+      var smp=pathSamples(down,1),run=Infinity;
+      smp.forEach(function(p,i){
+        if(i*1<Rp)return; // the pool already has its bowl
+        run=Math.min(run,heightAt(p[0],p[1]));var bed=run-0.35;
+        forCellsNear(p[0],p[1],3,function(id,d,w){
+          var cur=heightAt(w.x,w.z),tg=lerp(bed,cur,smoothstep(1.1,3,d));if(tg<cur)sculptData[id]+=tg-cur;});
+      });
+      streams.push(down);
+    }
+    mapParams.roads=(mapParams.roads||[]).concat(streams);
+    buildRoadIndex();
+    var rot=faceRot(cd.dx,cd.dz);
+    addObject('waterfall',{height:+(F+0.6).toFixed(1),width:W,pool:Rp,color:'#'+new THREE.Color(PALETTES[mapParams.palette].water).lerp(new THREE.Color('#ffffff'),0.35).getHexString(),
+      seed:Math.floor(rng()*1e5)},poolX,poolZ,rot,1,{name:'瀑布'});
+    occ.add(cd.x,cd.z,10);
+    made.push(cd);drops.push(F.toFixed(1));
+  }
+  if(made.length){buildTerrain();objects.forEach(placeGroup);}
+  return{made:made.length,drops:drops};
+}
+
+/* ---- text -> world: Claude (or an offline keyword reader) turns a sentence into recipe options ---- */
+var WORLD_TOOL={name:'build_world',
+  description:'把使用者對世界的描述轉成程序化世界生成器的配方參數。每個欄位都要填，沒提到的用合理預設。',
+  input_schema:{type:'object',properties:{
+    name:{type:'string',description:'世界的短名稱，繁體中文 2–8 字'},
+    summary:{type:'string',description:'一句繁體中文，說明你怎麼把描述對應到參數'},
+    recipe:{type:'string',enum:['town','valley','forest'],description:'town=平原上的城牆城鎮（放射幹道、環狀街、城外農田）；valley=群山環繞盆地裡的小鎮，河流穿鎮（山城、山谷聚落選這個）；forest=沒有城鎮的高山森林，只有營地山屋與山徑'},
+    size:{type:'integer',minimum:96,maximum:220,description:'世界邊長（公尺），預設 150；越大越慢'},
+    density:{type:'number',minimum:0.2,maximum:1,description:'建築密度，繁華 0.9、小村 0.35'},
+    cover:{type:'number',minimum:0,maximum:1,description:'森林覆蓋率'},
+    treeline:{type:'number',minimum:0.35,maximum:1,description:'林線佔海拔比例，越低山頂越禿'},
+    relief:{type:'number',minimum:0.5,maximum:1.8,description:'地形起伏倍率，1=配方預設；山城、險峻、峭壁 1.4–1.8；平坦 0.6–0.8'},
+    river:{type:'boolean'},
+    wall:{type:'boolean',description:'城牆與城門（只對 town/valley 有效）'},
+    erosion:{type:'number',enum:[0,0.5,1,2],description:'水力侵蝕強度，峽谷、溝壑用 2'},
+    palette:{type:'string',enum:['auto','meadow','autumn','desert','snow','cyber'],description:'meadow 翠綠、autumn 秋楓、desert 沙漠綠洲、snow 雪原、cyber 霓虹夜城'},
+    time:{type:'string',enum:['auto','dawn','day','dusk'],description:'時段'},
+    fog:{type:'number',minimum:0,maximum:1,description:'霧濃度，晴朗 0.1、薄霧 0.45、濃霧 0.85'},
+    weather:{type:'string',enum:['clear','rain','snow']},
+    waterfalls:{type:'integer',minimum:0,maximum:3,description:'瀑布數量，會自動找陡崖放置'}
+  },required:['name','summary','recipe','size','density','cover','treeline','relief','river','wall','erosion','palette','time','fog','weather','waterfalls']}};
+var WORLD_SYSTEM='你是一個程序化 3D 世界生成器的關卡設計師。使用者會用一句話描述想要的世界，'+
+  '你要呼叫 build_world 工具，把描述轉成最貼切的配方參數。只能用工具提供的能力；描述裡做不到的元素（例如龍、城堡內部）'+
+  '就用最接近的參數表現氣氛，並在 summary 裡誠實說明。';
+var claudeCfg={key:'',model:'claude-opus-5-5',remember:false};
+try{var savedKey=localStorage.getItem('assetgen.claudeKey');if(savedKey){claudeCfg.key=savedKey;claudeCfg.remember=true;}
+  var savedModel=localStorage.getItem('assetgen.claudeModel');if(savedModel)claudeCfg.model=savedModel;}catch(e){}
+function saveClaudeCfg(){
+  try{if(claudeCfg.remember&&claudeCfg.key)localStorage.setItem('assetgen.claudeKey',claudeCfg.key);
+    else localStorage.removeItem('assetgen.claudeKey');
+    localStorage.setItem('assetgen.claudeModel',claudeCfg.model);}catch(e){}
+}
+function hashStr(str){var h=2166136261;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)%1000000;}
+/* offline fallback: keyword cues, so the box still works without an API key */
+function parseWorldText(text){
+  var t=text,cues=[],has=function(re){return re.test(t);};
+  var spec={name:text.replace(/[，。,.!！?？\s]+/g,'').slice(0,8)||'無名之地',recipe:'town',size:150,density:0.7,cover:0.6,
+    treeline:0.78,relief:1,river:true,wall:true,erosion:1,palette:'auto',time:'auto',fog:0.35,weather:'clear',waterfalls:0};
+  if(has(/山城|山谷|河谷|盆地|谷地|山中.*(鎮|村)|(鎮|村).*山中/)){spec.recipe='valley';cues.push('山谷聚落');}
+  else if(has(/城|鎮|村|市|堡|聚落|街/)){spec.recipe='town';cues.push('城鎮');}
+  else if(has(/山|林|森|峰|嶺|荒野|峽谷|溪/)){spec.recipe='forest';cues.push('山林');}
+  if(has(/山城|險峻|峭壁|懸崖|陡|高聳|崇山/)){spec.relief=1.6;cues.push('地形起伏大');}
+  else if(has(/平原|平坦|草原/)){spec.relief=0.7;cues.push('地形平緩');}
+  if(has(/雪|冬|冰|寒/)){spec.palette='snow';cues.push('雪原色票');}
+  else if(has(/秋|楓|落葉/)){spec.palette='autumn';cues.push('秋楓色票');}
+  else if(has(/沙漠|綠洲|沙丘|荒漠/)){spec.palette='desert';cues.push('沙漠色票');}
+  else if(has(/賽博|霓虹|未來|夜城|科幻/)){spec.palette='cyber';cues.push('霓虹夜城');}
+  else if(has(/春|翠綠|青翠/)){spec.palette='meadow';}
+  if(has(/黃昏|夕陽|傍晚|落日/)){spec.time='dusk';cues.push('黃昏');}
+  else if(has(/清晨|黎明|日出|早晨|拂曉/)){spec.time='dawn';cues.push('清晨');}
+  else if(has(/正午|中午|白天|晴天/)){spec.time='day';}
+  if(has(/濃霧|大霧|雲海/)){spec.fog=0.9;cues.push('濃霧');}
+  else if(has(/霧|朦朧|煙雨|迷濛/)){spec.fog=0.85;cues.push('霧');}
+  else if(has(/晴朗|清澈|萬里/)){spec.fog=0.12;}
+  if(has(/下雪|飄雪|暴風雪|雪花/)){spec.weather='snow';cues.push('降雪');}
+  else if(has(/下雨|雨天|大雨|細雨|暴雨|煙雨|雨中/)){spec.weather='rain';cues.push('下雨');}
+  var wm=t.match(/([一二兩三四1-4])\s*(道|座|條|個|處)?\s*瀑布/);
+  if(wm){spec.waterfalls=Math.min(3,{'一':1,'二':2,'兩':2,'三':3,'四':3}[wm[1]]||+wm[1]||1);}
+  else if(has(/瀑布群|很多瀑布|許多瀑布|多道瀑布/))spec.waterfalls=3;
+  else if(has(/瀑布/))spec.waterfalls=1;
+  if(spec.waterfalls){cues.push('瀑布 ×'+spec.waterfalls);if(spec.relief<1.3)spec.relief=1.3;}
+  if(has(/(沒有|無|不要)(河|溪)/))spec.river=false;else if(has(/河|溪|江/)){spec.river=true;cues.push('河流');}
+  if(has(/(沒有|無|不要)城牆/)||(has(/村/)&&!has(/城牆|堡|要塞/)))spec.wall=false;
+  if(has(/城牆|城堡|要塞|堡壘/)){spec.wall=true;cues.push('城牆');}
+  if(has(/繁華|熱鬧|大城|都市|密集/)){spec.density=0.95;cues.push('建築密集');}
+  else if(has(/小村|寧靜|荒涼|稀疏|偏僻|小鎮/)){spec.density=0.42;cues.push('建築稀疏');}
+  if(has(/茂密|密林|原始林|森林/)){spec.cover=0.85;}
+  else if(has(/荒涼|光禿|稀疏的樹/)){spec.cover=0.3;}
+  if(has(/峽谷|溝壑|侵蝕|風化/)){spec.erosion=2;cues.push('強烈侵蝕');}
+  if(has(/廣闊|遼闊|大型|巨大/))spec.size=200;else if(has(/小巧|迷你|袖珍/))spec.size=110;
+  spec.summary='離線關鍵字解析：'+(cues.length?cues.join('、'):'沒有辨識到關鍵字，使用城鎮預設');
+  return spec;
+}
+function askClaudeWorld(text){
+  return fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
+      'content-type':'application/json','x-api-key':claudeCfg.key,'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:claudeCfg.model,max_tokens:1024,system:WORLD_SYSTEM,tools:[WORLD_TOOL],
+      tool_choice:{type:'tool',name:'build_world'},messages:[{role:'user',content:text}]})
+  }).then(function(r){return r.json().then(function(j){
+    if(!r.ok)throw new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));
+    var use=(j.content||[]).filter(function(b){return b.type==='tool_use'&&b.name==='build_world';})[0];
+    if(!use)throw new Error('Claude 沒有回傳 build_world');
+    return use.input;
+  });});
+}
+/* clamp whatever came back into the option ranges the recipes understand */
+function applyWorldSpec(spec,text){
+  var o=worldOpts,num=function(v,lo,hi,d){v=+v;return isFinite(v)?clamp(v,lo,hi):d;};
+  var key=RECIPES[spec.recipe]?spec.recipe:'town';
+  o.size=Math.round(num(spec.size,96,220,150)/4)*4;
+  o.density=+num(spec.density,0.2,1,0.7).toFixed(2);o.cover=+num(spec.cover,0,1,0.6).toFixed(2);
+  o.treeline=+num(spec.treeline,0.35,1,0.78).toFixed(2);o.relief=+num(spec.relief,0.5,1.8,1).toFixed(2);
+  o.river=spec.river!==false;o.wall=spec.wall!==false;
+  var er=num(spec.erosion,0,2,1);o.erosion=[0,0.5,1,2].reduce(function(a,b){return Math.abs(b-er)<Math.abs(a-er)?b:a;});
+  o.palette=PALETTES[spec.palette]?spec.palette:'auto';
+  o.time=['dawn','day','dusk'].indexOf(spec.time)>=0?spec.time:'auto';
+  o.fog=+num(spec.fog,0,1,0.35).toFixed(2);
+  o.weather=spec.weather==='rain'||spec.weather==='snow'?spec.weather:'clear';
+  o.waterfalls=Math.round(num(spec.waterfalls,0,3,0));
+  o.seed=hashStr(text);
+  runRecipe(key);
+  return key;
+}
+var worldPromptText='霧中的山城，有瀑布',worldPromptBusy=false,lastPromptNote='';
+function generateFromText(text){
+  text=(text||'').trim();if(!text||worldPromptBusy)return;
+  worldPromptText=text;
+  var useClaude=!!claudeCfg.key;
+  var go=function(spec,via){
+    var key=applyWorldSpec(spec,text);
+    lastPromptNote='<b>'+escapeHtml(spec.name||'')+'</b>（'+via+'）\n'+escapeHtml(spec.summary||'')+'\n'+
+      RECIPES[key].label+' · 起伏 ×'+worldOpts.relief+' · 霧 '+worldOpts.fog+' · 瀑布 '+worldOpts.waterfalls+
+      (worldOpts.weather!=='clear'?' · '+(worldOpts.weather==='rain'?'雨':'雪'):'')+' · seed '+worldOpts.seed;
+    renderWorldTab();
+  };
+  if(!useClaude){go(parseWorldText(text),'離線解析');return;}
+  worldPromptBusy=true;lastPromptNote='Claude 正在理解描述…';renderWorldTab();
+  askClaudeWorld(text).then(function(spec){worldPromptBusy=false;go(spec,'Claude · '+claudeCfg.model);},
+    function(err){worldPromptBusy=false;
+      toast('Claude 呼叫失敗：'+err.message+'，改用離線解析');
+      go(parseWorldText(text),'Claude 失敗（'+err.message+'），改用離線解析');});
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
 /* ---- the 世界 tab ---- */
+function fogOpt(){var f=worldOpts.fog;if(typeof f!=='number')return 'auto';
+  return [0.1,0.45,0.8].reduce(function(a,b){return Math.abs(b-f)<Math.abs(a-f)?b:a;}).toString();}
 function renderWorldTab(){
   var el=$('tabWorld');if(!el)return;el.innerHTML='';
+  var h0=document.createElement('h3');h0.textContent='用一句話生成世界';el.appendChild(h0);
+  var ta=document.createElement('textarea');ta.id='worldPrompt';ta.className='world-prompt';ta.rows=2;
+  ta.placeholder='例：霧中的山城，有瀑布';ta.value=worldPromptText;ta.setAttribute('aria-label','世界描述');
+  ta.addEventListener('input',function(){worldPromptText=ta.value;});
+  ta.addEventListener('keydown',function(ev){ev.stopPropagation();
+    if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)){ev.preventDefault();generateFromText(ta.value);}});
+  el.appendChild(ta);
+  var gb=document.createElement('button');gb.type='button';gb.className='pbtn surprise';gb.id='btnWorldPrompt';
+  gb.disabled=worldPromptBusy;
+  gb.innerHTML=icon('sparkle')+(worldPromptBusy?'生成中…':(claudeCfg.key?'用 Claude 生成':'生成（離線解析）'));
+  gb.addEventListener('click',function(){generateFromText(ta.value);});el.appendChild(gb);
+  var chips=document.createElement('div');chips.className='prompt-chips';
+  ['霧中的山城，有瀑布','黃昏的沙漠綠洲小鎮','下雪的針葉林高山，三道瀑布','秋天的河谷小村，沒有城牆','繁華的霓虹夜城'].forEach(function(ex){
+    var c=document.createElement('button');c.type='button';c.className='prompt-chip';c.textContent=ex;
+    c.addEventListener('click',function(){generateFromText(ex);});chips.appendChild(c);});
+  el.appendChild(chips);
+  if(lastPromptNote){var pn=document.createElement('p');pn.className='gate-result';pn.id='promptNote';pn.innerHTML=lastPromptNote;el.appendChild(pn);}
+  var det=document.createElement('details');det.className='claude-cfg';
+  det.innerHTML='<summary>Claude 設定'+(claudeCfg.key?'（已設定金鑰）':'（未設定：使用離線關鍵字解析）')+'</summary>';
+  var kl=document.createElement('label');kl.textContent='Anthropic API 金鑰';
+  var ki=document.createElement('input');ki.type='password';ki.id='claudeKey';ki.autocomplete='off';ki.placeholder='sk-ant-…';ki.value=claudeCfg.key;
+  ki.addEventListener('keydown',function(ev){ev.stopPropagation();});
+  ki.addEventListener('change',function(){claudeCfg.key=ki.value.trim();saveClaudeCfg();renderWorldTab();});
+  var ml=document.createElement('label');ml.textContent='模型';
+  var ms=document.createElement('select');ms.id='claudeModel';
+  [['claude-opus-5-5','Claude Opus 5.5（最準）'],['claude-sonnet-5-5','Claude Sonnet 5.5（較快）'],['claude-haiku-5-5','Claude Haiku 5.5（最快）']].forEach(function(m){
+    var op=document.createElement('option');op.value=m[0];op.textContent=m[1];ms.appendChild(op);});
+  ms.value=claudeCfg.model;ms.addEventListener('change',function(){claudeCfg.model=ms.value;saveClaudeCfg();});
+  var rl=document.createElement('label');rl.style.cssText='display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--panel-muted)';
+  var rc=document.createElement('input');rc.type='checkbox';rc.checked=claudeCfg.remember;
+  rc.addEventListener('change',function(){claudeCfg.remember=rc.checked;saveClaudeCfg();});
+  rl.appendChild(rc);rl.appendChild(document.createTextNode(' 記住金鑰（只存在這個瀏覽器）'));
+  var cn=document.createElement('p');cn.className='panel-note';
+  cn.textContent='金鑰只會從你的瀏覽器直接送到 api.anthropic.com，不經過其他伺服器。Claude 只負責把描述轉成下方的配方參數，世界本身仍由固定 seed 的程序化配方生成，所以同一句話會得到同一個世界。';
+  var c1=document.createElement('div');c1.className='ctl';c1.appendChild(kl);c1.appendChild(ki);
+  var c2=document.createElement('div');c2.className='ctl';c2.appendChild(ml);c2.appendChild(ms);
+  [c1,c2,rl,cn].forEach(function(n){det.appendChild(n);});
+  el.appendChild(det);
   var h=document.createElement('h3');h.textContent='世界配方（一鍵生成）';el.appendChild(h);
   var grid=document.createElement('div');grid.className='recipe-grid';
   Object.keys(RECIPES).forEach(function(key){
@@ -4630,11 +4926,15 @@ function renderWorldTab(){
     [T('river','河流',worldOpts.river),'river'],
     [T('wall','城牆與城門（城鎮）',worldOpts.wall),'wall'],
     [S('palette','色票',palOpts,worldOpts.palette),'palette'],
-    [S('time','時段',[['auto','自動'],['dawn','清晨'],['day','白天'],['dusk','黃昏']],worldOpts.time),'time']
+    [S('time','時段',[['auto','自動'],['dawn','清晨'],['day','白天'],['dusk','黃昏']],worldOpts.time),'time'],
+    [R('relief','地形起伏倍率',0.5,1.8,0.05,worldOpts.relief),'relief'],
+    [R('waterfalls','瀑布數量',0,3,1,worldOpts.waterfalls),'waterfalls'],
+    [S('fog','霧',[['auto','自動'],['0.1','晴朗'],['0.45','薄霧'],['0.8','濃霧']],fogOpt()),'fog'],
+    [S('weather','天氣',[['clear','晴'],['rain','雨'],['snow','雪']],worldOpts.weather),'weather']
   ];
   defs.forEach(function(d){
-    el.appendChild(buildControl(d[0],function(){return d[1]==='erosion'?String(worldOpts.erosion):worldOpts[d[1]];},
-      function(v){worldOpts[d[1]]=d[1]==='erosion'?parseFloat(v):v;}));
+    el.appendChild(buildControl(d[0],function(){return d[1]==='erosion'?String(worldOpts.erosion):d[1]==='fog'?fogOpt():worldOpts[d[1]];},
+      function(v){worldOpts[d[1]]=d[1]==='erosion'?parseFloat(v):d[1]==='fog'?(v==='auto'?'auto':parseFloat(v)):v;}));
   });
   var row=document.createElement('div');row.className='btn-row';
   var again=document.createElement('button');again.type='button';again.className='pbtn';again.textContent='用目前參數重生';

@@ -77,6 +77,20 @@ min_path_width、palette、budget。
 底層新增：道路是貼地 mesh（不受 65×65 繪製格解析度限制）、`biome` 生態散佈（地圖分頁也能對任意地圖開啟）、
 新物件「城牆」「城門」、雕刻／繪製格可升到 129×129。
 
+### 用一句話生成世界
+
+世界分頁最上方的輸入框，例如「霧中的山城，有瀑布」：
+
+- **有 Anthropic API 金鑰**：Claude 用強制 tool use（`build_world`）把描述轉成配方參數：配方、大小、密度、森林、林線、地形起伏、河流、城牆、侵蝕、色票、時段、霧、天氣、瀑布數。
+  金鑰只從瀏覽器直接送到 `api.anthropic.com`（`anthropic-dangerous-direct-browser-access`）；勾選「記住金鑰」才會存進這個瀏覽器的 localStorage。
+- **沒有金鑰或呼叫失敗**：自動改用離線關鍵字解析（霧、雪、秋、沙漠、黃昏、山城、瀑布、沒有城牆……）。
+
+Claude 只決定參數，世界本身仍由程序化配方生成，而且 seed 取自描述文字，所以同一句話會得到同一個世界。
+
+**瀑布**（新物件，也是配方步驟）：在離建築與道路夠遠的陡坡找落差，依序雕出崖頂缺口、垂直落差、水潭與峽谷，
+再用最低成本路徑讓溪流一路往低處流進河湖（溪流是新的道路種類 `stream`，顏色跟著色票）。
+水幕是捲動貼圖動畫，水潭、泡沫與岩石仍走零件合批渲染。
+
 ### 合批渲染（零件 InstancedMesh）
 
 每個物件的零件（方塊、圓柱、圓錐、球、多面體、山牆屋頂）都是共用單位幾何的一個 instance，用矩陣縮放、顏色放 instanceColor；
@@ -107,7 +121,7 @@ min_path_width、palette、budget。
 1. **更多類別**：furniture（桌椅櫃）、weapon（劍槍盾）、character/creature（身體比例參數+分件，骨架在 Blender）、modular kit（牆/地板/門窗模組拼建築）
 2. **風格預設**：low-poly / stylized / sci-fi / medieval / cyberpunk 色票與比例包，一鍵換風格
 3. **參數面板 UI**：滑桿即時預覽（params schema 自動生成 UI），不用手改 JSON
-4. **文字/圖片入口**：Claude 讀描述或參考圖，輸出 params.json，再走同一條管線
+4. **文字/圖片入口**：文字 → 世界已完成（見上）；單一資產的文字／參考圖 → params.json 仍待做
 5. **引擎匯出**：Blender headless 產 FBX LOD0/LOD1 + 碰撞體，Unity/Unreal/Godot 匯入腳本與 Prefab
 6. **資產庫**：產出自動編目（類別/風格/tris/縮圖），可搜尋、可批次重跑
 
